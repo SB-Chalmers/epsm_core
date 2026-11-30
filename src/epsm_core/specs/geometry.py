@@ -9,8 +9,9 @@
 # Research Area of Sustainable Built Environments
 # Chalmers University of Technology, Gothenburg
 # Date created: 2026-09-06 (documentation-header creation; not original file creation)
-# Date modified: 2026-10-20
+# Date modified: 2026-11-30
 # Changelog:
+#   2026-11-30 - Add T, H and courtyard footprint constructors with named validation.
 #   2026-10-20 - Export pure polygon scenes; move display lifecycle out of Core.
 #   2026-09-06 - Document geometry interfaces, examples, constraints and processing rationale.
 
@@ -37,6 +38,8 @@ Example::
 
 from __future__ import annotations
 
+from math import isfinite
+from numbers import Real
 from typing import Annotated, Literal, Self
 
 from pydantic import Field, model_serializer, model_validator
@@ -383,6 +386,263 @@ class Footprint(Spec):
                 (left, width_m),
                 (0, width_m),
             )
+        )
+
+    @classmethod
+    def t_shape(cls, length_m, width_m, stem_width_m, crossbar_depth_m):
+        """Construct an upright T footprint with its crossbar along the +Y edge.
+
+        Parameters
+        ----------
+        length_m : float
+            Positive outer footprint dimension along X in metres; the crossbar spans it.
+        width_m : float
+            Positive outer footprint dimension along Y in metres.
+        stem_width_m : float
+            Width of the stem along X in metres, centred in X; strictly smaller than
+            ``length_m``.
+        crossbar_depth_m : float
+            Depth of the crossbar along Y in metres, measured down from the +Y edge;
+            strictly smaller than ``width_m``.
+
+        Returns
+        -------
+        Footprint
+            Validated eight-vertex footprint anchored at (0, 0).
+
+        Raises
+        ------
+        ValueError
+            If a dimension is not a finite positive number, or the stem or crossbar does not
+            fit strictly inside the outer rectangle. The message names the dimension.
+
+        Notes
+        -----
+        The stem runs from y = 0 up to the crossbar. Both overhangs of the crossbar are
+        ``(length_m - stem_width_m) / 2``.
+
+        Examples
+        --------
+        Example::
+
+            from epsm_core.specs.geometry import Footprint
+
+            assert Footprint.t_shape(20, 15, 8, 6).area_m2 == 192
+        """
+
+        # 1. Validate dimensions, then trace the outline counter-clockwise from (left, 0).
+        _require_dimensions(
+            "T shape",
+            length_m=length_m,
+            width_m=width_m,
+            stem_width_m=stem_width_m,
+            crossbar_depth_m=crossbar_depth_m,
+        )
+        _require_smaller("T shape", "stem_width_m", stem_width_m, "length_m", length_m)
+        _require_smaller("T shape", "crossbar_depth_m", crossbar_depth_m, "width_m", width_m)
+        left, right = (length_m - stem_width_m) / 2, (length_m + stem_width_m) / 2
+        neck = width_m - crossbar_depth_m
+        return cls(
+            exterior=(
+                (left, 0),
+                (right, 0),
+                (right, neck),
+                (length_m, neck),
+                (length_m, width_m),
+                (0, width_m),
+                (0, neck),
+                (left, neck),
+            )
+        )
+
+    @classmethod
+    def h_shape(cls, length_m, width_m, wing_width_m, bridge_depth_m):
+        """Construct an H footprint: two full-width wings joined by a centred bridge.
+
+        Parameters
+        ----------
+        length_m : float
+            Positive outer footprint dimension along X in metres.
+        width_m : float
+            Positive outer footprint dimension along Y in metres; each wing spans it.
+        wing_width_m : float
+            Width of each wing along X in metres. The wings sit at both X ends, so
+            ``2 * wing_width_m`` must be strictly smaller than ``length_m``.
+        bridge_depth_m : float
+            Depth of the bridge along Y in metres, centred in Y; strictly smaller than
+            ``width_m``.
+
+        Returns
+        -------
+        Footprint
+            Validated twelve-vertex footprint anchored at (0, 0).
+
+        Raises
+        ------
+        ValueError
+            If a dimension is not a finite positive number, the wings overlap or meet, or the
+            bridge does not fit strictly inside the outer width. The message names the
+            dimension.
+
+        Notes
+        -----
+        The bridge spans ``length_m - 2 * wing_width_m`` between the wings. The recesses
+        above and below it are each ``(width_m - bridge_depth_m) / 2`` deep.
+
+        Examples
+        --------
+        Example::
+
+            from epsm_core.specs.geometry import Footprint
+
+            assert Footprint.h_shape(30, 20, 8, 6).area_m2 == 404
+        """
+
+        # 1. Validate dimensions, then trace the outline counter-clockwise from (0, 0).
+        _require_dimensions(
+            "H shape",
+            length_m=length_m,
+            width_m=width_m,
+            wing_width_m=wing_width_m,
+            bridge_depth_m=bridge_depth_m,
+        )
+        _require_smaller("H shape", "2 * wing_width_m", 2 * wing_width_m, "length_m", length_m)
+        _require_smaller("H shape", "bridge_depth_m", bridge_depth_m, "width_m", width_m)
+        inner_left, inner_right = wing_width_m, length_m - wing_width_m
+        low, high = (width_m - bridge_depth_m) / 2, (width_m + bridge_depth_m) / 2
+        return cls(
+            exterior=(
+                (0, 0),
+                (inner_left, 0),
+                (inner_left, low),
+                (inner_right, low),
+                (inner_right, 0),
+                (length_m, 0),
+                (length_m, width_m),
+                (inner_right, width_m),
+                (inner_right, high),
+                (inner_left, high),
+                (inner_left, width_m),
+                (0, width_m),
+            )
+        )
+
+    @classmethod
+    def courtyard(cls, length_m, width_m, courtyard_length_m, courtyard_width_m):
+        """Construct a rectangular footprint with one centred rectangular courtyard.
+
+        Parameters
+        ----------
+        length_m : float
+            Positive outer footprint dimension along X in metres.
+        width_m : float
+            Positive outer footprint dimension along Y in metres.
+        courtyard_length_m : float
+            Courtyard dimension along X in metres; strictly smaller than ``length_m``.
+        courtyard_width_m : float
+            Courtyard dimension along Y in metres; strictly smaller than ``width_m``.
+
+        Returns
+        -------
+        Footprint
+            Validated footprint with a four-vertex exterior and one four-vertex hole.
+
+        Raises
+        ------
+        ValueError
+            If a dimension is not a finite positive number, or the courtyard does not fit
+            strictly inside the outer rectangle. The message names the dimension.
+
+        Notes
+        -----
+        The courtyard is centred, so opposite walls are equally thick. The exterior is
+        counter-clockwise and the hole clockwise.
+
+        Examples
+        --------
+        Example::
+
+            from epsm_core.specs.geometry import Footprint
+
+            assert Footprint.courtyard(30, 20, 10, 6).area_m2 == 540
+        """
+
+        # 1. Validate dimensions, then centre a clockwise hole in the outer rectangle.
+        _require_dimensions(
+            "Courtyard",
+            length_m=length_m,
+            width_m=width_m,
+            courtyard_length_m=courtyard_length_m,
+            courtyard_width_m=courtyard_width_m,
+        )
+        _require_smaller(
+            "Courtyard", "courtyard_length_m", courtyard_length_m, "length_m", length_m
+        )
+        _require_smaller("Courtyard", "courtyard_width_m", courtyard_width_m, "width_m", width_m)
+        x0, x1 = (length_m - courtyard_length_m) / 2, (length_m + courtyard_length_m) / 2
+        y0, y1 = (width_m - courtyard_width_m) / 2, (width_m + courtyard_width_m) / 2
+        return cls(
+            exterior=((0, 0), (length_m, 0), (length_m, width_m), (0, width_m)),
+            holes=(((x0, y0), (x0, y1), (x1, y1), (x1, y0)),),
+        )
+
+
+def _require_dimensions(shape, **dimensions):
+    """Reject non-numeric, nonfinite and nonpositive constructor dimensions by name.
+
+    Parameters
+    ----------
+    shape : str
+        Shape name used to start the error message.
+    **dimensions : float
+        Dimension values in metres, keyed by parameter name.
+
+    Raises
+    ------
+    ValueError
+        If a value is a bool, not a real number, not finite, or not strictly positive.
+
+    Examples
+    --------
+    Example::
+
+        _require_dimensions("T shape", length_m=20, width_m=15)
+    """
+
+    for name, value in dimensions.items():
+        if isinstance(value, bool) or not isinstance(value, Real):
+            raise ValueError(f"{shape} {name} must be a number, got {value!r}")
+        if not isfinite(value) or value <= 0:
+            raise ValueError(f"{shape} {name} must be finite and positive, got {value!r}")
+
+
+def _require_smaller(shape, name, value, limit_name, limit):
+    """Reject an inner dimension that does not fit strictly inside its outer dimension.
+
+    Parameters
+    ----------
+    shape : str
+        Shape name used to start the error message.
+    name, limit_name : str
+        Parameter expressions shown in the message.
+    value, limit : float
+        Inner and outer dimensions in metres.
+
+    Raises
+    ------
+    ValueError
+        If ``value`` is not strictly smaller than ``limit``.
+
+    Examples
+    --------
+    Example::
+
+        _require_smaller("T shape", "stem_width_m", 8, "length_m", 20)
+    """
+
+    if not value < limit:
+        raise ValueError(
+            f"{shape} {name} ({value!r}) must be smaller than {limit_name} ({limit!r})"
         )
 
 
