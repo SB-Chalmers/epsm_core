@@ -1,4 +1,4 @@
-# Unreleased — output capabilities as a release file
+# Unreleased
 
 - **Plain labels.** Every row of `output_capabilities()` has a short `label` and a
   one-sentence `description` (e.g. "Space heating demand"), also available from
@@ -11,6 +11,11 @@
 - **Derived outputs.** `derived_outputs` names products computed after a run.
   `delivered_energy` comes from `epsm_core.delivered_energy` and needs explicit
   heating or FVP delivery; it is not an engine result field. (#98)
+- **Warm-up limit.** `CompilerSettings` now exposes `maximum_number_of_warmup_days`
+  (default 50, was fixed at 25), `minimum_number_of_warmup_days` and both convergence
+  tolerances. Runs that converged within 25 days give the same results; only their run
+  identity changes. A zone that still does not converge is reported as
+  `WARMUP_CONVERGENCE_FAILURE` instead of `ENERGYPLUS_NUMERICAL_FAILURE`. (#90)
 
 # Core 0.10.3 — fewer rejected runs in dense and complex stock (27 November 2026)
 
