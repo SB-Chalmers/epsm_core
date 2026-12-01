@@ -3,8 +3,9 @@
 EnergyPlus PolygonClipping can exhaust its 1,000,000-figure workspace even for
 valid building geometry. Repeated context facade projections produce many
 shadow polygons. A smaller context radius can leave the responsible geometry
-inside the remaining scene. This policy retains the context radius and all
-neighbours while simplifying only their shading footprints.
+inside the remaining scene. This policy retains the context radius and first
+simplifies only the neighbours' shading footprints. Only if that is not enough
+does a last candidate drop neighbours that rise less than 5° above the horizon.
 
 ## Usage and scope
 
@@ -19,9 +20,16 @@ geometry, or change neighbour heights/base elevations, weather or systems.
 
 The runner first executes the original scene. Only an isolated
 `SHADOW_COMPLEXITY_LIMIT`, with zero process error, severe/fatal errors or other
-unapproved warning categories, permits a retry. It then tries 1 m and 2 m
-context simplification, stopping at the first fully validated success. Each
-candidate is generated from the original scene, never from the previous retry.
+unapproved warning categories, permits a retry. It then tries up to three
+candidates in order, stopping at the first fully validated success:
+
+1. `context-1m`: neighbour footprints simplified at a 1 m tolerance.
+2. `context-2m`: neighbour footprints simplified at a 2 m tolerance.
+3. `context-angle-5`: neighbours that rise less than 5° above the horizon from
+   the target are dropped; kept neighbours stay exact (see
+   [low obstructions](#last-candidate-low-obstructions)).
+
+Each candidate is generated from the original scene, never from the previous retry.
 The existing small-cap context cleanup still runs independently during compilation.
 
 ## Geometry safeguards
@@ -32,19 +40,45 @@ symmetric-difference area exceeds 10% of the original area, its measured boundar
 Hausdorff displacement exceeds the requested tolerance, or it becomes invalid.
 Symmetric difference measures both removed and added area, not just net area.
 
-After assembling a candidate scene, Core compares original and proposed boundary
-contact sets against the target and every other context footprint. Changed
-contacts or any plan overlap above 1e-8 m² reject the entire candidate. This
-protects shared-wall evidence; it does not qualify the new shadow approximation.
+After simplifying, Core compares original and proposed boundary contact sets
+for each footprint against the target and every other context footprint. A
+simplified footprint that changes a contact or introduces a plan overlap above
+1e-8 m² is put back to its exact outline (disposition `retained_contact`), and
+the check repeats until no footprint changes, because putting one back can affect
+a pair already checked. The rest of the scene stays simplified. This matters
+because neighbours usually sit close to the target (0.1 m clearance), so one
+unsafe neighbour used to discard the whole candidate. A candidate is skipped only
+when no footprint is left simplified; the audit records `reverted_footprints`.
+This protects shared-wall evidence; it does not qualify the new shadow approximation.
 Unchanged or unsafe candidates skip engine execution. Normal compiler shell,
 face and emission proofs and engine/SQL validation remain mandatory. Mixed
 failures stop immediately; exhausted retries remain rejected.
+
+## Last candidate: low obstructions
+
+If the simplified scenes still exceed the PolygonClipping capacity,
+`prune_low_obstructions` drops every neighbour whose obstruction angle,
+`atan(height / distance)` from the nearest point of the target footprint to the
+neighbour's nearest footprint, is below `MIN_OBSTRUCTION_ANGLE_DEG = 5.0`. Such a
+neighbour can only shade the target when the sun is lower than 5°, when beam
+irradiance is small. Kept neighbours are unchanged. The candidate is skipped when
+no neighbour is below the angle. The audit records method `obstruction_angle`,
+the angle, the context radius, kept and dropped counts and each dropped
+neighbour's identifier and angle.
+
+The failure that motivated this (#91) was a small single-family house with 105
+neighbours: it ran with the 16 or 32 nearest and failed with 64 or all 105, so
+the cause was the number of neighbours rather than one footprint. Keeping only
+neighbours at or above 5° (21 of 105) passes. On 20 accepted houses (five of each
+building type, 40–97 neighbours) dropping neighbours below 5° changed annual
+heating demand by 0.00 to −0.09 %.
 
 ## Artifacts and scientific interpretation
 
 Every attempted model, input specification, compilation report, process log and
 result/diagnostic receipt remains in `shadow-recovery/original`,
-`shadow-recovery/context-1m`, or `shadow-recovery/context-2m`. Root-level artifacts
+`shadow-recovery/context-1m`, `shadow-recovery/context-2m` or
+`shadow-recovery/context-angle-5`. Root-level artifacts
 are copies of the selected successful attempt, or the last failed attempt. Root
 `result.json` is written only after a fully validated success; it binds the actual
 candidate model's run identity. Returned artifact paths point to the promoted
@@ -52,11 +86,12 @@ files. Existing output directories must still be empty.
 
 `shadow-recovery.json` and `diagnostics.shadow_recovery` record policy
 `context-shadow-simplification-1`, each attempt's identity/disposition, selected
-attempt, and whether an approximation was used. Candidate generation metadata
-records source/prepared rings, per-footprint areas, exchanged-area fractions and
-boundary displacements. `sensitivity_review_required=True` marks a selected
+attempt, and whether an approximation was used. Simplification metadata
+records source/prepared rings, per-footprint areas, exchanged-area fractions,
+boundary displacements and footprints retained for contact; obstruction-angle
+metadata records the dropped neighbours. `sensitivity_review_required=True` marks a selected
 approximation, including failed candidates. A successful original run sets it
-False. The timeout is per engine attempt; enabling recovery may launch three
+False. The timeout is per engine attempt; enabling recovery may launch four
 annual simulations, and all artifact copies increase disk use.
 
 A successful simulation is not an archetype or calibration qualification.

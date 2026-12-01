@@ -209,3 +209,51 @@ def test_attic_view_factor_review(message, approved):
     assert review_attic_view_factors(d) is approved
     assert d["accepted"] is approved
     assert (d["invalid_view_factor_count"] == 0) is approved
+
+
+def test_signal_name_reports_the_stopping_signal():
+    from epsm_core.failures import signal_name
+
+    assert signal_name(9) == "SIGKILL"
+    assert signal_name(250) == "SIG250"
+
+
+def test_signal_killed_run_records_signal_and_model_size(monkeypatch, tmp_path):
+    import json
+    import subprocess
+
+    import epsm_core.runner as runner_module
+    import epsm_core.weather as weather_module
+    from epsm_core.failures import EXTERNAL_ENVIRONMENT_FAILURE
+
+    size = {"zones": 3, "heat_transfer_surfaces": 40}
+
+    def write(spec, directory):
+        directory.mkdir(parents=True)
+        (directory / "model.epJSON").write_text("{}")
+        (directory / "eplusout.err").write_text("")
+        return SimpleNamespace(run_id="large", data={"model_size": size})
+
+    runner = object.__new__(runner_module.EnergyPlusRunner)
+    runner.compiler = SimpleNamespace(write=write, executable="fixture-engine")
+    spec = SimpleNamespace(climate=SimpleNamespace(epw_path="unused.epw", calendar_year=2023))
+    monkeypatch.setattr(weather_module, "validate_epw_calendar", lambda *args: {})
+    monkeypatch.setattr(runner_module, "compiler_warning_conditions", lambda *args: {})
+    monkeypatch.setattr(
+        runner_module.subprocess, "run", lambda *args, **kwargs: SimpleNamespace(returncode=-9)
+    )
+    with pytest.raises(runner_module.SimulationError) as error:
+        runner.run(spec, tmp_path / "killed")
+    assert error.value.code == EXTERNAL_ENVIRONMENT_FAILURE
+    d = json.loads((tmp_path / "killed" / "diagnostics.json").read_text())
+    assert d["failure"] == "signal" and d["terminating_signal"] == "SIGKILL"
+    assert d["process_returncode"] == -9 and d["model_size"] == size
+
+    def timeout(*args, **kwargs):
+        raise subprocess.TimeoutExpired("fixture-engine", 1)
+
+    monkeypatch.setattr(runner_module.subprocess, "run", timeout)
+    with pytest.raises(runner_module.SimulationError):
+        runner.run(spec, tmp_path / "slow", timeout_seconds=5)
+    d = json.loads((tmp_path / "slow" / "diagnostics.json").read_text())
+    assert d["failure"] == "timeout" and d["timeout_seconds"] == 5 and d["model_size"] == size
