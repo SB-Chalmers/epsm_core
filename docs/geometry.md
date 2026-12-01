@@ -38,7 +38,21 @@ For typical plan shapes, `Footprint` has constructors that build and validate th
 | `h_shape(length_m, width_m, wing_width_m, bridge_depth_m)` | Full-width wings at both X ends, bridge centred in Y |
 | `courtyard(length_m, width_m, courtyard_length_m, courtyard_width_m)` | Rectangle with one centred rectangular hole |
 
-`t_shape`, `h_shape` and `courtyard` raise `ValueError` naming the dimension at fault when a value is not a finite positive number or the inner section does not fit strictly inside the outer rectangle. Rotate the scene with `orientation_deg`; for other outlines, pass rings to `Footprint(exterior=..., holes=...)`.
+Every constructor except `rectangle` raises `ValueError` naming the dimension at fault when a value is not a finite positive number or the inner section does not fit strictly inside the outer rectangle.
+
+They also take a keyword `min_section_m` (default 1.0 m). Every built section, cut, notch and courtyard opening must be at least that wide, so a footprint cannot have sliver wings or walls that later produce tiny facets and degenerate zones:
+
+| Constructor | Sections checked |
+| --- | --- |
+| `l_shape` | the cut (`cut_length_m`, `cut_width_m`) and both wings (`length_m − cut_length_m`, `width_m − cut_width_m`) |
+| `u_shape` | the notch (`notch_length_m`, `notch_depth_m`), each side wing (`(length_m − notch_length_m) / 2`) and the base (`width_m − notch_depth_m`) |
+| `t_shape` | `stem_width_m`, `crossbar_depth_m`, the stem length (`width_m − crossbar_depth_m`) and each overhang (`(length_m − stem_width_m) / 2`) |
+| `h_shape` | `wing_width_m`, `bridge_depth_m`, the bridge span (`length_m − 2·wing_width_m`) and each recess (`(width_m − bridge_depth_m) / 2`) |
+| `courtyard` | the courtyard (`courtyard_length_m`, `courtyard_width_m`) and the walls around it (`(length_m − courtyard_length_m) / 2`, `(width_m − courtyard_width_m) / 2`) |
+
+A section exactly at the limit passes. The error names the section, its value and the limit, for example `U shape side wing ((length_m - notch_length_m) / 2) is 0.001 m, thinner than min_section_m (1 m)`. Pass a smaller value to allow thinner sections, or `min_section_m=0` to require only that each section is positive.
+
+Rotate the scene with `orientation_deg`; for other outlines, pass rings to `Footprint(exterior=..., holes=...)`. Those are not checked for section thickness.
 
 `geometry.facades()` returns original facade IDs, endpoints, lengths, outward azimuths and storeys. IDs follow canonical part/ring/edge identities. Use those IDs in `FacadeOverride` and `BalconySpec`; unknown IDs or storeys are rejected. The catalog describes original part boundaries; shared/party surfaces receive no external windows.
 
