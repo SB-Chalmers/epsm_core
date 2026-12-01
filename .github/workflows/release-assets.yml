@@ -1,0 +1,60 @@
+name: Release output capabilities
+# Attaches output-capabilities-<engine>.json to each published Core release, so
+# interfaces without Python (EPSM Studio) read the same names and labels Core uses.
+'on':
+  release:
+    types:
+    - published
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Existing release tag to attach the file to, e.g. v0.10.3
+        required: true
+permissions:
+  contents: write
+concurrency:
+  group: release-assets-${{ github.event.release.tag_name || inputs.tag }}
+  cancel-in-progress: false
+jobs:
+  output-capabilities:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    env:
+      TAG: ${{ github.event.release.tag_name || inputs.tag }}
+    steps:
+    - uses: actions/checkout@v4
+      with:
+        ref: ${{ github.event.release.tag_name || inputs.tag }}
+    - uses: actions/setup-python@v5
+      with:
+        python-version: '3.13'
+    - name: Download the supported epsm_data wheel from the EPSM release
+      env:
+        GH_TOKEN: ${{ github.token }}
+      run: |
+        curl --fail --silent --location -o .ci-compatibility.json \
+          https://raw.githubusercontent.com/SB-Chalmers/epsm/main/compatibility.json
+        release=$(python -c "import json; print('v' + json.load(open('.ci-compatibility.json'))['packages']['epsm']['version'])")
+        mkdir -p .ci/wheels
+        gh release download "$release" --repo SB-Chalmers/epsm --dir .ci/wheels --pattern 'epsm_data-*.whl'
+    - name: Install this Core release
+      run: python -m pip install .ci/wheels/*.whl .
+    - name: Write and check the capability files
+      run: |
+        epsm-core --log-level OFF output-capabilities release-assets
+        python - <<'PYTHON'
+        import json, os
+        from pathlib import Path
+        tag = os.environ['TAG'].removeprefix('v')
+        files = sorted(Path('release-assets').glob('output-capabilities-*.json'))
+        assert files, 'no capability files written'
+        for path in files:
+            data = json.loads(path.read_text())
+            assert data['core_version'] == tag, (path.name, data['core_version'], tag)
+            assert all(row['label'] and row['description'] for row in data['outputs'])
+            print(path.name, len(data['outputs']), 'outputs')
+        PYTHON
+    - name: Attach to the release
+      env:
+        GH_TOKEN: ${{ github.token }}
+      run: gh release upload "$TAG" release-assets/*.json --clobber --repo "$GITHUB_REPOSITORY"
