@@ -195,6 +195,10 @@ def category(text):
             "geometry_mismatch",
             r"(?:subsurface|base surface).*?(?:normal|facing).*?(?:differ|mismatch)|interzone.*?(?:area|azimuth).*?(?:differ|mismatch)",
         ),
+        (
+            "warmup_convergence_failure",
+            r"checkwarmupconvergence|not converge\w* after \d+ warm.?up days",
+        ),
         ("convergence_failure", r"converg.*(?:fail|not)|(?:fail|not).*converg"),
         (
             "discarded_surface",
@@ -219,6 +223,7 @@ ALWAYS_FAIL = {
     "geometry_repair",
     "geometry_mismatch",
     "incomplete_view_factors",
+    "warmup_convergence_failure",
     "convergence_failure",
     "discarded_surface",
     "invalid_geometry",

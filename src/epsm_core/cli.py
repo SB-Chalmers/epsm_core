@@ -18,8 +18,8 @@
 
 Notes
 -----
-Commands delegate to the same public interfaces used from Python. Schema and validation
-operate without engine discovery; compile, run and export-idf require EnergyPlus 24.2.
+Commands delegate to the same public interfaces used from Python. Schema, output
+capabilities and validation operate without engine discovery; compile, run and export-idf require EnergyPlus 24.2.
 Geometry inspection is exported as scene data through the Python API.
 
 Examples
@@ -88,6 +88,11 @@ def main(argv=None):
     parser.add_argument("--energyplus", help="EnergyPlus 24.2 executable")
     sub = parser.add_subparsers(dest="command", required=True)
     sub.add_parser("schema", help="Print the canonical BuildingSpec JSON Schema")
+    capabilities = sub.add_parser(
+        "output-capabilities",
+        help="Write the release output-capability file for each engine Core describes",
+    )
+    capabilities.add_argument("output", type=Path, help="Directory for the JSON files")
     for name in ("validate", "compile", "run", "export-idf"):
         p = sub.add_parser(name)
         p.add_argument("spec", type=Path)
@@ -97,6 +102,15 @@ def main(argv=None):
     with configure_cli(args.log_level, "epsm_core"):
         if args.command == "schema":
             print(json.dumps(BuildingSpec.model_json_schema(), indent=2))
+            return
+        if args.command == "output-capabilities":
+            from .outputs import RELEASE_ENGINES, release_asset_name, release_output_capabilities
+
+            args.output.mkdir(parents=True, exist_ok=True)
+            for engine in RELEASE_ENGINES:
+                path = args.output / release_asset_name(engine)
+                path.write_text(json.dumps(release_output_capabilities(engine), indent=2) + "\n")
+                print(path)
             return
         building = BuildingSpec.model_validate_json(args.spec.read_text())
         if args.command == "validate":

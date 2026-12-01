@@ -71,11 +71,14 @@ The building example supplies explicitly labelled demonstration constructions an
 python examples/building.py data/weather/SWE_VG_Gothenburg-Landvetter.AP.025260_TMYx.2004-2018.epw output/building.json
 epsm-core validate output/building.json
 epsm-core schema > output/building-schema.json
+epsm-core output-capabilities output/capabilities
 epsm-core --energyplus /path/to/energyplus compile output/building.json output/model
 epsm-core --energyplus /path/to/energyplus run output/building.json output/run
 ```
 
-Compile/run destinations must be empty. Use a new destination for another run. Validate checks the input contract; compile additionally checks the generated physical surfaces and EnergyPlus schema; run performs engine and result validation.
+`output-capabilities` writes `output-capabilities-energyplus.json`: every output
+Core describes, with its label, description, unit and the condition under which it
+is available. It needs no building or engine. Compile/run destinations must be empty. Use a new destination for another run. Validate checks the input contract; compile additionally checks the generated physical surfaces and EnergyPlus schema; run performs engine and result validation.
 
 To inspect the compiled surfaces, install the separate Viewer wheel in the same
 Python environment using the [viewer guide](viewer-migration.md#install-optional-display-tools).

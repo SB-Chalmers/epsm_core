@@ -13,14 +13,117 @@ engine's output dictionary establishes their existence, key scope and units.
 from __future__ import annotations
 
 DEMAND_OUTPUTS = ("space_heating_demand", "cooling_demand", "dhw_load")
+FORMAT = "epsm-output-capabilities/1"
+
+# Plain-English label and one-sentence description for each quantity. Interfaces
+# show these instead of the code name, so they must say what Core computes.
+_QUANTITIES = {
+    "space_heating_demand": (
+        "Space heating demand",
+        "Heat the building's heating system must supply to keep the rooms at their "
+        "heating set point.",
+    ),
+    "cooling_demand": (
+        "Cooling demand",
+        "Heat the cooling system must remove to keep the rooms at their cooling set point.",
+    ),
+    "dhw_load": (
+        "Domestic hot water demand",
+        "Heat needed to warm the building's domestic hot water.",
+    ),
+    "ideal_thermal_load": (
+        "Heating and hot water demand",
+        "Space heating demand plus domestic hot water demand.",
+    ),
+}
+_LABELS = {
+    "maximum_hourly_average_zone_temperature_c": (
+        "Highest room temperature",
+        "Highest hourly average air temperature reached in any zone during the run.",
+    ),
+    "space_heating_carrier_input_kwh": (
+        "Energy bought for space heating",
+        "Energy the heating system draws from its carrier, after distribution losses, "
+        "efficiency and any heat pump COP.",
+    ),
+    "net_distribution_loss_kwh": (
+        "Heat distribution losses",
+        "Heat lost from pipes and ducts between the heat source and the rooms.",
+    ),
+    "ventilation_fan_electricity_kwh": (
+        "Ventilation fan electricity",
+        "Electricity used by the mechanical ventilation fans.",
+    ),
+    "fvp_heat_kwh": (
+        "Exhaust-air heat pump heat",
+        "Heat the exhaust-air heat pump delivers to space heating and hot water.",
+    ),
+    "fvp_electricity_kwh": (
+        "Exhaust-air heat pump electricity",
+        "Electricity used by the exhaust-air heat pump's compressor.",
+    ),
+    "backup_input_kwh": (
+        "Backup heater energy",
+        "Energy bought for the backup heater that covers what the exhaust-air heat pump "
+        "cannot.",
+    ),
+    "fvp_extracted_heat_kwh": (
+        "Heat recovered from exhaust air",
+        "Heat the exhaust-air heat pump extracts from the outgoing ventilation air.",
+    ),
+    "pv_generation_kwh": (
+        "Solar electricity generation",
+        "Electricity produced by the building's declared PV systems.",
+    ),
+}
+for _base, (_label, _description) in _QUANTITIES.items():
+    _LABELS[_base + "_kwh"] = (_label, _description)
+    _LABELS[_base + "_eui_kwh_m2"] = (
+        _label + " per floor area",
+        f"Annual {_label[0].lower() + _label[1:]} divided by the conditioned floor area.",
+    )
+    _LABELS["peak_hourly_average_" + _base + "_kw"] = (
+        "Peak " + _label[0].lower() + _label[1:],
+        f"Highest hourly average {_label[0].lower() + _label[1:]} during the run.",
+    )
+
+
+def output_label(name):
+    """Return the plain-English ``(label, description)`` of a Core output name.
+
+    Parameters
+    ----------
+    name : str
+        Normalized output name or ``"Zone Mean Air Temperature::ZONE"`` key.
+
+    Returns
+    -------
+    tuple of str
+        Short label and one-sentence description.
+
+    Raises
+    ------
+    KeyError
+        The name is not one Core describes.
+    """
+    if name.startswith("Zone Mean Air Temperature::"):
+        zone = name.split("::", 1)[1]
+        return (
+            f"Room temperature, {zone}",
+            f"Hourly average air temperature in zone {zone}.",
+        )
+    return _LABELS[name]
 
 
 def _rows(
     name, unit, *, available=True, reason=None, resolutions=("hourly", "annual"), level="building"
 ):
+    label, description = output_label(name)
     return [
         dict(
             name=name,
+            label=label,
+            description=description,
             resolution=resolution,
             level=level,
             unit=unit,
@@ -29,6 +132,25 @@ def _rows(
         )
         for resolution in resolutions
     ]
+
+
+# Products calculated from a result after the run, not fields of the engine result.
+DERIVED_OUTPUTS = (
+    dict(
+        name="delivered_energy",
+        label="Delivered energy by carrier",
+        description=(
+            "Energy bought from each carrier (district heating, electricity, fuel), "
+            "with PV used on site netted hour by hour."
+        ),
+        resolutions=["hourly", "annual"],
+        level="building",
+        unit="kWh",
+        source="epsm_core.delivered_energy",
+        requires=["space_heating_carrier_input_kwh or fvp_electricity_kwh"],
+        reason="Requires explicit heating or FVP delivery",
+    ),
+)
 
 
 def delivery_output_capabilities(building=None):
@@ -86,9 +208,12 @@ def output_capabilities(building=None, *, weather=None, settings=None):
     Returns
     -------
     dict
-        Versioned ``outputs`` descriptors and calendar support. Available output
-        descriptors state exact names, resolution, level and units. The catalogue
-        does not guarantee successful numerical execution or weather accuracy.
+        Versioned ``outputs`` descriptors and calendar support. Each descriptor
+        states the exact name, a plain-English ``label`` and ``description``,
+        resolution, level, unit and availability. ``derived_outputs`` lists
+        products calculated after the run, such as ``delivered_energy``, with the
+        function that computes them. The catalogue does not guarantee successful
+        numerical execution or weather accuracy.
 
     Examples
     --------
@@ -154,10 +279,19 @@ def output_capabilities(building=None, *, weather=None, settings=None):
                 )
         except (TypeError, ValueError, OSError) as error:
             unresolved.append(str(error))
+    heating = hvac is not None and hvac.delivery.heating is not None
+    derived = []
+    for row in DERIVED_OUTPUTS:
+        row = dict(row, requires=list(row["requires"]), resolutions=list(row["resolutions"]))
+        row["available"] = heating or fvp
+        if row["available"]:
+            del row["reason"]
+        derived.append(row)
     return dict(
-        format="epsm-output-capabilities/1",
+        format=FORMAT,
         engine="energyplus",
         outputs=outputs,
+        derived_outputs=derived,
         calendar={"supports_leap": True, "reference": "selected Core calendar"},
         unverified_requests=[
             request.model_dump(mode="json")
@@ -169,3 +303,34 @@ def output_capabilities(building=None, *, weather=None, settings=None):
         ],
         unresolved_native_outputs=unresolved,
     )
+
+
+RELEASE_ENGINES = ("energyplus",)
+
+
+def release_output_capabilities(engine="energyplus"):
+    """Return the building-independent catalogue published with each Core release.
+
+    Parameters
+    ----------
+    engine : {"energyplus"}
+        Engine whose result contract Core describes.
+
+    Returns
+    -------
+    dict
+        ``output_capabilities()`` without a building, so conditional outputs keep
+        their reasons, plus ``core_version``. Interfaces without Python read this
+        file instead of copying names or labels.
+    """
+    if engine not in RELEASE_ENGINES:
+        raise ValueError(f"Core publishes output capabilities for {RELEASE_ENGINES}, not {engine!r}")
+    from ._version import __version__
+
+    catalogue = output_capabilities()
+    return dict(format=catalogue.pop("format"), core_version=__version__, **catalogue)
+
+
+def release_asset_name(engine="energyplus"):
+    """Return the release file name of ``release_output_capabilities(engine)``."""
+    return f"output-capabilities-{engine}.json"
