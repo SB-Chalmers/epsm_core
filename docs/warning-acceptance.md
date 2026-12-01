@@ -131,6 +131,35 @@ the catch-all numerical-failure code. Hard convergence/process failures retain
 `ENERGYPLUS_NUMERICAL_FAILURE`; geometry and shadow failures retain their own
 categories. `not fully enclosed` is now recognized as invalid geometry.
 
+## Signal kills, timeouts and model size
+
+A run that did not end on its own is an environment failure, not a model fault, and
+receives `EXTERNAL_ENVIRONMENT_FAILURE`:
+
+- **Signal kills.** A negative EnergyPlus return code means the process was stopped by
+  a signal, typically `SIGKILL` from an out-of-memory killer. `diagnostics.json`
+  records `failure: "signal"`, the raw `process_returncode` (for example `-9`) and
+  `terminating_signal` (for example `"SIGKILL"`). Retry with more memory or fewer runs
+  in parallel.
+- **Timeouts.** A run that exceeds `timeout_seconds` records `failure: "timeout"` and
+  the limit it hit.
+
+Both also record `model_size`, which every compile report carries at
+`report.data["model_size"]` before anything runs:
+
+| Key | Counts |
+| --- | --- |
+| `zones` | `Zone` objects |
+| `heat_transfer_surfaces` | `BuildingSurface:Detailed` objects |
+| `fenestration_surfaces` | `FenestrationSurface:Detailed` objects |
+| `shading_surfaces`, `shading_vertices` | Building, site and zone shading surfaces and their vertices |
+| `kiva_foundations`, `kiva_floor_surfaces`, `kiva_floor_area_m2` | Kiva foundations and the plan area of the floors coupled to them (zero without Kiva) |
+
+Shadow calculation time grows with shading and exterior surfaces, heat balance time
+with zones and surfaces, and Kiva time and memory with ground-coupled floor area.
+Batch runners can read these after `compile` and send the largest models to their own
+jobs with fewer parallel runs and a longer timeout. Core does not set a size limit.
+
 ## Reproducibility and verification
 
 This source change changes the compiler/campaign identity. Existing frozen study

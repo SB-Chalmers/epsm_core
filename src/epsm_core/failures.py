@@ -9,8 +9,9 @@
 # Research Area of Sustainable Built Environments
 # Chalmers University of Technology, Gothenburg
 # Date created: 2026-09-11 (documentation-header creation; not original file creation)
-# Date modified: 2026-09-11
+# Date modified: 2026-12-01
 # Changelog:
+#   2026-12-01 - Name the signal that stopped a signal-killed engine run (#95).
 #   2026-09-11 - Document failure categories and machine-readable validation exceptions.
 
 """Stable failure categories; a simulation failure does not imply bad geometry."""
@@ -38,6 +39,16 @@ class CompilationError(ValidationFailure):
 
 class ResultValidationError(ValidationFailure):
     """Simulation output or initialized geometry failure."""
+
+
+def signal_name(number):
+    """Return the name of a POSIX signal number, such as ``SIGKILL`` for 9."""
+    import signal
+
+    try:
+        return signal.Signals(number).name
+    except ValueError:
+        return f"SIG{number}"
 
 
 def engine_failure_code(diagnostics):
