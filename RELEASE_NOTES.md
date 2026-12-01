@@ -1,5 +1,16 @@
 # Unreleased
 
+- **Plain labels.** Every row of `output_capabilities()` has a short `label` and a
+  one-sentence `description` (e.g. "Space heating demand"), also available from
+  `output_label(name)`. Names, units and availability are unchanged; the format stays
+  `epsm-output-capabilities/1` because the fields are additive. (#98)
+- **Release file.** Each published release attaches
+  `output-capabilities-energyplus.json`: `release_output_capabilities()`, the
+  catalogue without a building plus `core_version`. `epsm-core output-capabilities
+  DIR` writes it locally. EPSM Studio reads it instead of keeping its own list. (#98)
+- **Derived outputs.** `derived_outputs` names products computed after a run.
+  `delivered_energy` comes from `epsm_core.delivered_energy` and needs explicit
+  heating or FVP delivery; it is not an engine result field. (#98)
 - **Warm-up limit.** `CompilerSettings` now exposes `maximum_number_of_warmup_days`
   (default 50, was fixed at 25), `minimum_number_of_warmup_days` and both convergence
   tolerances. Runs that converged within 25 days give the same results; only their run
