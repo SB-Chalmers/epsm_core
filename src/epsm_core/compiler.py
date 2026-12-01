@@ -9,8 +9,10 @@
 # Research Area of Sustainable Built Environments
 # Chalmers University of Technology, Gothenburg
 # Date created: 2026-09-06 (documentation-header creation; not original file creation)
-# Date modified: 2026-10-04
+# Date modified: 2026-12-01
 # Changelog:
+#   2026-12-01 - Reject zones open at EnergyPlus's 1 cm vertex tolerance before simulation.
+#   2026-12-01 - Report model size (zones, surfaces, shading, Kiva floors) in the compile report (#95).
 #   2026-10-04 - Preserve infiltration reference-area flow and expose thermal airflow accounting.
 #   2026-10-04 - Emit audited context above outdoor solar receivers and remove exact aliases.
 #   2026-10-04 - Preserve hourly mixed-programme activity, equipment electricity and heat.
@@ -73,11 +75,12 @@ from .failures import (
 from .footprint_cleanup import prepared_footprints
 from .foundations import apply_kiva
 from .gains import equipment_partition_fractions, gain_partition_report
+from .model_size import model_size
 from .pipeline import resolve_geometry
 from .roofs import backend_versions
 from .settings import CompilerSettings
 from .specs import BuildingSpec, Spec
-from .surface_checks import MIN_GENERATED_EDGE_M, validate_surfaces
+from .surface_checks import MIN_GENERATED_EDGE_M, validate_engine_enclosure, validate_surfaces
 from .vertex_order import serialize_vertices
 from .weather import climate_from_epw, file_sha256
 from .zone_inputs import resolve_zone_operations
@@ -586,10 +589,12 @@ class EnergyPlusCompiler:
             north_axis=0,
             terrain="Suburbs",
             solar_distribution="FullExterior",
-            loads_convergence_tolerance_value=0.04,
-            temperature_convergence_tolerance_value=0.4,
-            maximum_number_of_warmup_days=25,
-            minimum_number_of_warmup_days=1,
+            loads_convergence_tolerance_value=self.settings.loads_convergence_tolerance_value,
+            temperature_convergence_tolerance_value=(
+                self.settings.temperature_convergence_tolerance_value
+            ),
+            maximum_number_of_warmup_days=self.settings.maximum_number_of_warmup_days,
+            minimum_number_of_warmup_days=self.settings.minimum_number_of_warmup_days,
         )
         add(
             "SimulationControl",
@@ -1208,6 +1213,9 @@ class EnergyPlusCompiler:
         # 10. Validate geometric closure and reciprocal boundaries before schema validation.
         try:
             validation = validate_surfaces(model, zone_report)
+            # EnergyPlus merges vertices closer than 1 cm on every axis, so an exactly closed
+            # zone can still be open to the engine. Name the edge here instead (#93).
+            validation["engine_enclosure"] = validate_engine_enclosure(model)
         except ValueError as error:
             raise CompilationError(GEOMETRY_INVARIANT_FAILURE, str(error)) from error
         validation["vertex_order"] = dict(
@@ -1351,6 +1359,7 @@ class EnergyPlusCompiler:
                 report["surfaces"].pop(name)
             for item in foundation_report["assignments"]:
                 report["surfaces"][item["floor"]]["area_m2"] = item["floor_area_m2"]
+        report["model_size"] = model_size(model)
         return model, CompilationReport(
             run_id=hashlib.sha256(
                 json.dumps(
