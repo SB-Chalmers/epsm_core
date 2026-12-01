@@ -9,9 +9,11 @@
 # Research Area of Sustainable Built Environments
 # Chalmers University of Technology, Gothenburg
 # Date created: 2026-10-05
-# Date modified: 2026-10-05
+# Date modified: 2026-12-01
 # Changelog:
 #   2026-10-05 - Add bounded context-only shadow retries with retained attempt evidence.
+#   2026-11-27 - Keep contact-preserving footprints; add a 5 degree obstruction-angle candidate (#91).
+#   2026-12-01 - Bring the module docstring in line with the 0.10.3 candidates.
 
 """Context shading approximation; never a warning waiver or thermal geometry repair.
 
@@ -19,8 +21,10 @@ Notes
 -----
 A 1 m then 2 m tolerance can remove real facade projections. This policy is distinct
 from centimetre-scale small-cap cleanup and is therefore explicitly opt-in. Every
-retry starts from the original scene, retains all neighbours/heights/courtyards,
-and undergoes the ordinary compiler, calendar, engine and SQL acceptance checks.
+retry starts from the original scene and undergoes the ordinary compiler, calendar,
+engine and SQL acceptance checks. Simplified candidates retain all neighbours,
+heights and courtyards; the last candidate drops only neighbours below a 5 degree
+obstruction angle and leaves the rest exact.
 """
 
 import json

@@ -9,8 +9,9 @@
 # Research Area of Sustainable Built Environments
 # Chalmers University of Technology, Gothenburg
 # Date created: 2026-09-06 (documentation-header creation; not original file creation)
-# Date modified: 2026-10-04
+# Date modified: 2026-12-01
 # Changelog:
+#   2026-12-01 - Report model size (zones, surfaces, shading, Kiva floors) in the compile report (#95).
 #   2026-10-04 - Preserve infiltration reference-area flow and expose thermal airflow accounting.
 #   2026-10-04 - Emit audited context above outdoor solar receivers and remove exact aliases.
 #   2026-10-04 - Preserve hourly mixed-programme activity, equipment electricity and heat.
@@ -73,6 +74,7 @@ from .failures import (
 from .footprint_cleanup import prepared_footprints
 from .foundations import apply_kiva
 from .gains import equipment_partition_fractions, gain_partition_report
+from .model_size import model_size
 from .pipeline import resolve_geometry
 from .roofs import backend_versions
 from .settings import CompilerSettings
@@ -1353,6 +1355,7 @@ class EnergyPlusCompiler:
                 report["surfaces"].pop(name)
             for item in foundation_report["assignments"]:
                 report["surfaces"][item["floor"]]["area_m2"] = item["floor_area_m2"]
+        report["model_size"] = model_size(model)
         return model, CompilationReport(
             run_id=hashlib.sha256(
                 json.dumps(
