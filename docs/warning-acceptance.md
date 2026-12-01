@@ -47,7 +47,7 @@ control changed by **0.012086%**. Some warnings persisted, while reported timest
 wet-bulb outputs remained within ordinary weather ranges. This supports a narrow
 annual-heating disposition, not a general exception for convergence warnings.
 
-### Version 2 (Core 0.10.3, #94)
+### Version 2 (Core 0.11.0, #94)
 
 A full-stock rerun on Core 0.10.0 with actual-year SMHI weather found runs that
 the version 1 limits still rejected: 84 runs on 28 buildings with more than five
@@ -179,7 +179,7 @@ categorized `warmup_convergence_failure` and receives `WARMUP_CONVERGENCE_FAILUR
 raise `CompilerSettings.maximum_number_of_warmup_days` to rerun it. Other hard
 convergence/process failures retain `ENERGYPLUS_NUMERICAL_FAILURE`; geometry and
 shadow failures retain their own categories. `not fully enclosed` is now recognized as
-invalid geometry. Since Core 0.10.3 the compiler also replays the engine's enclosure
+invalid geometry. Since Core 0.11.0 the compiler also replays the engine's enclosure
 test, so such a zone normally fails as `GEOMETRY_INVARIANT_FAILURE` before EnergyPlus
 runs, naming the open edge.
 

@@ -1,5 +1,28 @@
-# Unreleased
+# Core 0.11.0 — fewer rejected runs, new footprints and a release capabilities file (1 December 2026)
 
+0.10.3 was prepared but never released; its changes ship here. Most runs that Core
+accepted before give the same results. The exceptions, each described below:
+`l_shape` and `u_shape` inputs with a section under 1 m now raise, pitched roofs
+with an attic wall between 0.001 and 0.002 m² move slightly, and run identities change
+because the warm-up settings and Core's source hash are part of them.
+
+## New
+
+- **T, H and courtyard footprints.** `Footprint.t_shape`, `Footprint.h_shape` and
+  `Footprint.courtyard` join `l_shape` and `u_shape`: axis-aligned, anchored at (0, 0),
+  and each rejects non-numeric, nonfinite, nonpositive or non-fitting dimensions with a
+  `ValueError` naming the parameter. See [geometry](docs/geometry.md). (#99)
+- **Courtyards and multi-part zone floors under Kiva.** A zone ground floor with a hole
+  or several parts is split into hole-free pieces, each on its own `Foundation:Kiva`
+  with a share of the exposed perimeter that keeps the zone's `A / P_exp`; basement
+  pieces follow their own ground walls. `report.data["foundation"]["split_floors"]` lists
+  the pieces and is `[]` when nothing was split. Before, such floors were rejected and only
+  prescribed ground temperatures worked. Hole-free floors give the same epJSON. See
+  [foundations](docs/foundations.md). (#101)
+- **RC reveals and balconies.** `Building.readiness(engine="epsm_rc")` no longer lists
+  reveals and balconies as unsupported when a stable epsm_rc 0.13.0 or later is
+  installed. A new keyword `rc_facade_detail_shading` (None detects the installed RC)
+  sits next to `rc_overhang_shading`, and the two are checked independently.
 - **Plain labels.** Every row of `output_capabilities()` has a short `label` and a
   one-sentence `description` (e.g. "Space heating demand"), also available from
   `output_label(name)`. Names, units and availability are unchanged; the format stays
@@ -38,7 +61,7 @@
   other constructors, and their messages for a cut or notch that does not fit changed.
   Custom outlines passed to `Footprint(exterior=..., holes=...)` are not checked. (#100)
 
-# Core 0.10.3 — fewer rejected runs in dense and complex stock (27 November 2026)
+## Fewer rejected runs in dense and complex stock
 
 Runs that are accepted today give the same results. These changes act only on runs that
 Core used to reject; each one records what it did in the run's diagnostics.
