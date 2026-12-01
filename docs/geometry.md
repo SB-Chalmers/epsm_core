@@ -25,6 +25,21 @@ Supplied floorplans, individually positioned windows, BIM import, terrain steps,
 
 Input coordinates must already be metric. `source_crs` records their source; it does not reproject them. Preparation is explicit through `prepare_geometry`; construction does not silently repair or replace the outline. Holes and disconnected components are preserved.
 
+### Parametric footprints
+
+For typical plan shapes, `Footprint` has constructors that build and validate the polygon. All are axis-aligned and anchored at (0, 0), with `length_m` along X and `width_m` along Y:
+
+| Constructor | Shape |
+| --- | --- |
+| `rectangle(length_m, width_m)` | Rectangle |
+| `l_shape(length_m, width_m, cut_length_m, cut_width_m)` | Rectangle with its +X/+Y corner cut away |
+| `u_shape(length_m, width_m, notch_length_m, notch_depth_m)` | Centred notch opening toward +Y |
+| `t_shape(length_m, width_m, stem_width_m, crossbar_depth_m)` | Upright T: full-length crossbar along +Y, centred stem below |
+| `h_shape(length_m, width_m, wing_width_m, bridge_depth_m)` | Full-width wings at both X ends, bridge centred in Y |
+| `courtyard(length_m, width_m, courtyard_length_m, courtyard_width_m)` | Rectangle with one centred rectangular hole |
+
+`t_shape`, `h_shape` and `courtyard` raise `ValueError` naming the dimension at fault when a value is not a finite positive number or the inner section does not fit strictly inside the outer rectangle. Rotate the scene with `orientation_deg`; for other outlines, pass rings to `Footprint(exterior=..., holes=...)`.
+
 `geometry.facades()` returns original facade IDs, endpoints, lengths, outward azimuths and storeys. IDs follow canonical part/ring/edge identities. Use those IDs in `FacadeOverride` and `BalconySpec`; unknown IDs or storeys are rejected. The catalog describes original part boundaries; shared/party surfaces receive no external windows.
 
 `orientation_deg` rotates the complete scene clockwise, including context. Geographic district inputs already carry their orientation and therefore use zero additional rotation.

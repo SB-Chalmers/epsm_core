@@ -130,6 +130,26 @@ def test_complete_closed_partitions_for_irregular_floorplates(
         )
 
 
+@pytest.mark.parametrize(
+    "footprint",
+    [
+        Footprint.t_shape(40, 30, 14, 12),
+        Footprint.h_shape(50, 30, 14, 10),
+        Footprint.courtyard(40, 40, 20, 20),
+    ],
+    ids=["t", "h", "courtyard"],
+)
+@pytest.mark.parametrize("orientation", [0, 17, 133])
+@pytest.mark.parametrize("mode", ["per_storey", "perimeter_core"])
+def test_parametric_footprints_close_and_conserve_area(footprint, orientation, mode):
+    graph = checked_graph(
+        geometry(footprint, orientation_deg=orientation, zoning=ZoningSpec(mode=mode))
+    )
+    assert sum(z["floor_area_m2"] for z in graph.zones.values()) == pytest.approx(
+        footprint.area_m2 * 3
+    )
+
+
 @pytest.mark.parametrize("angle", [17, 133])
 @pytest.mark.parametrize(
     "footprint", [Footprint.rectangle(30, 7), Footprint.u_shape(40, 30, 10, 20)]
