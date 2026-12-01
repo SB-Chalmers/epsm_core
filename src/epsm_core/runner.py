@@ -9,8 +9,9 @@
 # Research Area of Sustainable Built Environments
 # Chalmers University of Technology, Gothenburg
 # Date created: 2026-09-06 (documentation-header creation; not original file creation)
-# Date modified: 2026-10-05
+# Date modified: 2026-12-01
 # Changelog:
+#   2026-12-01 - Record the stopping signal and model size for signal-killed and timed-out runs (#95).
 #   2026-10-05 - Add opt-in, audited context simplification for pure shadow-limit failures.
 #   2026-10-03 - Add documented calendar, operational and archetype-application support.
 #   2026-09-12 - Record the configured overlap capacity in shadow-limit diagnostics.
@@ -56,11 +57,18 @@ from .failures import (
     EXTERNAL_ENVIRONMENT_FAILURE,
     SHADOW_COMPLEXITY_LIMIT,
     engine_failure_code,
+    signal_name,
 )
 from .heating_delivery import heating_delivery
 from .pv import run_pvwatts
 from .results import read_results
 from .warning_review import approve_validated_psychrometrics, psychrometric_review_pending
+
+
+def _model_size(report):
+    """Return the compile report's model size, or None when the report does not carry one."""
+    data = getattr(report, "data", None)
+    return data.get("model_size") if isinstance(data, dict) else None
 
 
 class SimulationError(RuntimeError):
@@ -307,7 +315,11 @@ class EnergyPlusRunner:
             except subprocess.TimeoutExpired as error:
                 diagnostics = error_diagnostics(directory / "eplusout.err")
                 diagnostics.update(
-                    accepted=False, failure="timeout", failure_code=EXTERNAL_ENVIRONMENT_FAILURE
+                    accepted=False,
+                    failure="timeout",
+                    failure_code=EXTERNAL_ENVIRONMENT_FAILURE,
+                    timeout_seconds=timeout_seconds,
+                    model_size=_model_size(report),
                 )
                 (directory / "diagnostics.json").write_text(json.dumps(diagnostics, indent=2))
                 raise SimulationError(
@@ -352,6 +364,14 @@ class EnergyPlusRunner:
             )
             if returncode:
                 diagnostics.update(accepted=False, process_returncode=returncode)
+                if returncode < 0:
+                    # Stopped by a signal (for example an out-of-memory kill): record which,
+                    # so callers can retry with more memory instead of treating the model.
+                    diagnostics.update(
+                        failure="signal",
+                        terminating_signal=signal_name(-returncode),
+                        model_size=_model_size(report),
+                    )
             else:
                 from .warning_review import review_attic_view_factors
 
