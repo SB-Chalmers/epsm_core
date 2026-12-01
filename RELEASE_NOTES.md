@@ -1,3 +1,17 @@
+# Unreleased — output capabilities as a release file
+
+- **Plain labels.** Every row of `output_capabilities()` has a short `label` and a
+  one-sentence `description` (e.g. "Space heating demand"), also available from
+  `output_label(name)`. Names, units and availability are unchanged; the format stays
+  `epsm-output-capabilities/1` because the fields are additive. (#98)
+- **Release file.** Each published release attaches
+  `output-capabilities-energyplus.json`: `release_output_capabilities()`, the
+  catalogue without a building plus `core_version`. `epsm-core output-capabilities
+  DIR` writes it locally. EPSM Studio reads it instead of keeping its own list. (#98)
+- **Derived outputs.** `derived_outputs` names products computed after a run.
+  `delivered_energy` comes from `epsm_core.delivered_energy` and needs explicit
+  heating or FVP delivery; it is not an engine result field. (#98)
+
 # Core 0.10.3 — fewer rejected runs in dense and complex stock (27 November 2026)
 
 Runs that are accepted today give the same results. These changes act only on runs that
