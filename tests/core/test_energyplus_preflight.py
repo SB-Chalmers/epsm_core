@@ -23,17 +23,17 @@ def courtyard_building(*, zoning="per_storey"):
     return building
 
 
-def test_preflight_rejects_courtyard_kiva_but_prescribed_passes_geometry_only():
+def test_preflight_accepts_courtyard_under_kiva_and_prescribed_geometry_only():
     from epsm_core import FoundationSpec, GroundTemperatureSpec, preflight_energyplus
 
-    building = courtyard_building()
     climate = ClimateSpec(
         epw_path="unused.epw", weather_sha256="0" * 64, latitude_deg=0,
         longitude_deg=0, elevation_m=0, time_zone_hours=0,
     )
-    result = preflight_energyplus(to_spec(building, climate))
-    assert not result
-    assert any("explicit prescribed temperatures" in issue for issue in result.unsupported)
+    for zoning in ("per_storey", "whole_building", "perimeter_core"):
+        building = courtyard_building(zoning=zoning)
+        assert building.readiness(engine="energyplus").unsupported == ()
+        assert preflight_energyplus(to_spec(building, climate))
 
     prescribed = building.copy()
     prescribed.foundation = FoundationSpec(method="prescribed_temperature")
@@ -70,7 +70,11 @@ def test_energyplus_run_preflights_before_creating_runner_or_output(monkeypatch,
                                                                   synthetic_weather):
     import epsm_core.runner as runner
 
+    # A deep boundary above the slab bottom is geometry Kiva cannot represent.
     building = courtyard_building()
+    building.foundation = building.foundation.updated(deep_ground_depth_m=0.05)
+    assert any("below the slab bottom" in issue
+               for issue in building.readiness(engine="energyplus").unsupported)
     created = []
 
     class NeverRunner:

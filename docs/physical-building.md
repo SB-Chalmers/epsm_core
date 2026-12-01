@@ -465,9 +465,12 @@ report do not establish local weather accuracy.
 `readiness(engine="energyplus")` also checks Kiva's resolved ground-floor unions
 without opening weather files or initializing EnergyPlus. `preflight_energyplus(spec)`
 provides the same check for a complete `BuildingSpec`. It rejects per-zone floor
-holes, disconnected pieces, overlaps, non-coplanar floors and mixed constructions;
-prescribed monthly ground temperatures remain available for geometry Kiva cannot
-represent. The compiler repeats these checks as a final defensive guard.
+overlaps, non-coplanar floors and mixed constructions; prescribed monthly ground
+temperatures remain available for geometry Kiva cannot represent. A zone floor
+with a courtyard hole or disconnected pieces is accepted: the compiler splits it
+into hole-free pieces on separate foundations, as described in
+[foundation settings](foundations.md#courtyards-and-multi-part-zone-floors). The
+compiler repeats these checks as a final defensive guard.
 
 `run_building(building, weather=weather, directory=...)` captures a snapshot and
 checks EnergyPlus readiness before reading weather, then compiles and executes the
