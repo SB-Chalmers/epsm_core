@@ -11,6 +11,7 @@
 # Date created: 2026-09-06 (documentation-header creation; not original file creation)
 # Date modified: 2026-12-01
 # Changelog:
+#   2026-12-01 - Reject zones open at EnergyPlus's 1 cm vertex tolerance before simulation.
 #   2026-12-01 - Report model size (zones, surfaces, shading, Kiva floors) in the compile report (#95).
 #   2026-10-04 - Preserve infiltration reference-area flow and expose thermal airflow accounting.
 #   2026-10-04 - Emit audited context above outdoor solar receivers and remove exact aliases.
@@ -79,7 +80,7 @@ from .pipeline import resolve_geometry
 from .roofs import backend_versions
 from .settings import CompilerSettings
 from .specs import BuildingSpec, Spec
-from .surface_checks import MIN_GENERATED_EDGE_M, validate_surfaces
+from .surface_checks import MIN_GENERATED_EDGE_M, validate_engine_enclosure, validate_surfaces
 from .vertex_order import serialize_vertices
 from .weather import climate_from_epw, file_sha256
 from .zone_inputs import resolve_zone_operations
@@ -1212,6 +1213,9 @@ class EnergyPlusCompiler:
         # 10. Validate geometric closure and reciprocal boundaries before schema validation.
         try:
             validation = validate_surfaces(model, zone_report)
+            # EnergyPlus merges vertices closer than 1 cm on every axis, so an exactly closed
+            # zone can still be open to the engine. Name the edge here instead (#93).
+            validation["engine_enclosure"] = validate_engine_enclosure(model)
         except ValueError as error:
             raise CompilationError(GEOMETRY_INVARIANT_FAILURE, str(error)) from error
         validation["vertex_order"] = dict(
