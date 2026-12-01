@@ -1204,6 +1204,13 @@ class EnergyPlusCompiler:
                 for face in ground_report:
                     if face["surface"] == item["floor"]:
                         face["area_m2"] = item["floor_area_m2"]
+            # Pieces of a split zone floor replace every face they were cut from.
+            for split in foundation_report["split_floors"]:
+                ground_report.extend(
+                    dict(surface=piece["floor"], surface_type="Floor",
+                         area_m2=piece["floor_area_m2"])
+                    for piece in split["pieces"]
+                )
 
         # 10. Validate geometric closure and reciprocal boundaries before schema validation.
         try:
@@ -1347,6 +1354,10 @@ class EnergyPlusCompiler:
             parts=[p.model_dump(mode="json") for p in g.parts],
         )
         if spec.envelope.foundation.method == "kiva":
+            for split in foundation_report["split_floors"]:
+                for piece in split["pieces"]:
+                    report["surfaces"][piece["floor"]] = dict(
+                        report["surfaces"][split["zone_floor"]])
             for name in foundation_report["merged_ground_faces"]:
                 report["surfaces"].pop(name)
             for item in foundation_report["assignments"]:

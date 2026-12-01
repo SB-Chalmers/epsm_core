@@ -118,7 +118,9 @@ simulation inputs. Compile explicitly when engine preflight is required.
 
 `preflight_energyplus(spec)` checks Kiva floor unions using resolved zones and physical
 construction overrides. It needs no EnergyPlus executable or weather-file read; the
-compiler retains the same validation before applying Kiva objects.
+compiler retains the same validation before applying Kiva objects. Courtyard and
+multi-part zone floors pass; the compiler
+[splits them](foundations.md#courtyards-and-multi-part-zone-floors).
 
 ```python
 # Uses the geometry and resolved context created above; no weather or engine required.

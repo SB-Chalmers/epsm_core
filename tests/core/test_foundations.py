@@ -128,7 +128,7 @@ def test_concave_merge_overrides_and_hash(building, energyplus):
     assert b.physical_hash() != building.physical_hash()
 
 
-def test_unsupported_courtyard_and_shallow_boundary(building, energyplus):
+def test_courtyard_split_and_shallow_boundary(building, energyplus):
     compiler = EnergyPlusCompiler(energyplus)
     hole = Footprint(
         exterior=((0, 0), (30, 0), (30, 30), (0, 30)),
@@ -139,11 +139,15 @@ def test_unsupported_courtyard_and_shallow_boundary(building, energyplus):
             parts=(building.geometry.parts[0].updated(footprint=hole),)
         )
     )
-    with pytest.raises(CompilationError, match="holes"):
-        compiler.compile(b)
-    compiler.compile(
+    model, report = compiler.compile(b)
+    (split,) = report.data["foundation"]["split_floors"]
+    assert len(split["pieces"]) == len(model["Foundation:Kiva"]) == 2
+    assert sum(p["floor_area_m2"] for p in split["pieces"]) == pytest.approx(800)
+    assert sum(p["exposed_perimeter_m"] for p in split["pieces"]) == pytest.approx(160)
+    _, legacy = compiler.compile(
         b.updated(envelope=b.envelope.updated(ground_temperature=GroundTemperatureSpec()))
     )
+    assert "split_floors" not in legacy.data["foundation"]
     b = building.updated(
         geometry=building.geometry.updated(basement_depth_m=2.5),
         envelope=building.envelope.updated(foundation=FoundationSpec(deep_ground_depth_m=2)),
