@@ -16,7 +16,7 @@ building-independent catalogue with `core_version`, for interfaces without Pytho
 `epsm-core output-capabilities DIR` writes the same file. See
 [release notes](../RELEASE_NOTES.md).
 
-A pre-1.0 building-energy modelling library for automated urban building energy modelling. The package version is **0.10.3**; content hashes distinguish simulation inputs and implementations.
+A pre-1.0 building-energy modelling library for automated urban building energy modelling. The package version is **0.11.0**; content hashes distinguish simulation inputs and implementations.
 
 ## Physical Building authoring
 
