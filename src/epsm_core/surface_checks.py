@@ -9,8 +9,9 @@
 # Research Area of Sustainable Built Environments
 # Chalmers University of Technology, Gothenburg
 # Date created: 2026-09-06 (documentation-header creation; not original file creation)
-# Date modified: 2026-09-13
+# Date modified: 2026-12-01
 # Changelog:
+#   2026-12-01 - Replay EnergyPlus 24.2 isEnclosedVolume to name engine-open zone edges (#93).
 #   2026-09-13 - Share a small safety margin for geometry created by Core.
 #   2026-09-11 - Assert geometry invariants, exact adjacency and validated edge tolerances.
 #   2026-09-06 - Document surface_checks interfaces, examples, constraints and processing rationale.
@@ -428,3 +429,188 @@ def validate_surfaces(model, zones):
         opening_count=sum(map(len, openings.values())),
         tolerance="max(1e-6 absolute, 1e-8 relative)",
     )
+
+
+# EnergyPlus 24.2 Constant::OneCentimeter, used by every isEnclosedVolume comparison.
+ENGINE_ENCLOSURE_TOLERANCE_M = 0.01
+
+
+def engine_open_edges(faces):
+    """Replay EnergyPlus 24.2 ``isEnclosedVolume`` on one zone's opaque faces.
+
+    Parameters
+    ----------
+    faces : list of tuple[str, numpy.ndarray]
+        Surface name and (N, 3) vertices of each Wall, Floor, Roof or Ceiling in the zone,
+        in emission order. Openings are excluded, as in ``CalculateZoneVolume``.
+
+    Returns
+    -------
+    list of dict
+        Edges EnergyPlus would report as not used exactly twice, each with ``surface``,
+        ``other_surfaces``, ``count``, ``start`` and ``end``. Empty when the engine sees a
+        closed zone.
+
+    Notes
+    -----
+    Mirrors ``makeListOfUniqueVertices``, ``edgesNotTwoForEnclosedVolumeTest``,
+    ``updateZonePolygonsForMissingColinearPoints`` and ``edgesInBoth`` in the pinned
+    EnergyPlus 24.2 ``SurfaceGeometry.cc``. Two points are the same vertex when every axis
+    differs by less than 1 cm, so an edge up to about 14 mm long in plan can collapse
+    even though it passes the 1 cm Euclidean edge-length check. Core's exact
+    directed-edge check in ``validate_surfaces`` cannot see that, so this replay is run on
+    the emitted model as a separate invariant.
+
+    Examples
+    --------
+    Example::
+
+        import numpy as np
+
+        from epsm_core.surface_checks import engine_open_edges
+
+        box = [
+            ("floor", np.array([[0, 0, 0], [0, 1, 0], [1, 1, 0], [1, 0, 0]], float)),
+            ("roof", np.array([[0, 0, 1], [1, 0, 1], [1, 1, 1], [0, 1, 1]], float)),
+            ("s", np.array([[0, 0, 0], [1, 0, 0], [1, 0, 1], [0, 0, 1]], float)),
+            ("e", np.array([[1, 0, 0], [1, 1, 0], [1, 1, 1], [1, 0, 1]], float)),
+            ("n", np.array([[1, 1, 0], [0, 1, 0], [0, 1, 1], [1, 1, 1]], float)),
+            ("w", np.array([[0, 1, 0], [0, 0, 0], [0, 0, 1], [0, 1, 1]], float)),
+        ]
+        assert engine_open_edges(box) == []
+    """
+
+    tol = ENGINE_ENCLOSURE_TOLERANCE_M
+    # 1. Unique vertices in first-seen order, merged by per-axis 1 cm tolerance.
+    unique = []
+    for _, v in faces:
+        for point in v:
+            if not unique or not (np.abs(np.asarray(unique) - point) < tol).all(axis=1).any():
+                unique.append(np.asarray(point, dtype=float))
+    pool = np.asarray(unique)
+
+    def index(point):
+        return int(np.flatnonzero((np.abs(pool - point) < tol).all(axis=1))[0])
+
+    def same(a, b):
+        return bool((np.abs(a - b) < tol).all())
+
+    def on_line(start, end, test):
+        direction = end - start
+        length = np.linalg.norm(direction)
+        if length == 0:  # The engine's normalize() leaves a zero vector unchanged.
+            offset = 0.0
+        else:
+            offset = np.linalg.norm(np.cross(direction / length, test - start))
+        if offset >= tol:
+            return False
+        along = np.linalg.norm(test - start) + np.linalg.norm(end - test)
+        return abs(length - along) < tol
+
+    # 2. Count undirected vertex-index edges; a closed zone uses each exactly twice.
+    def not_twice(rings):
+        edges = {}
+        for surface, ring in rings:
+            ids = [index(p) for p in ring]
+            for previous, current in zip(ids[-1:] + ids[:-1], ids):
+                key = (min(previous, current), max(previous, current))
+                if key in edges:
+                    edges[key]["count"] += 1
+                    edges[key]["other_surfaces"].append(surface)
+                else:
+                    edges[key] = dict(
+                        surface=surface, other_surfaces=[], count=1, ends=(previous, current)
+                    )
+        return [e for e in edges.values() if e["count"] != 2]
+
+    original = not_twice(faces)
+    if not original:
+        return []
+    # 3. Insert unique vertices that lie on an edge within 1 cm, then count again.
+    updated = []
+    for surface, v in faces:
+        ring = [np.asarray(p, dtype=float) for p in v]
+        inserted = True
+        while inserted:
+            inserted = False
+            for k, current in enumerate(ring):
+                following = ring[(k + 1) % len(ring)]
+                for test in pool:
+                    if not same(current, test) and not same(following, test):
+                        if on_line(current, following, test):
+                            ring.insert(k + 1 if k + 1 < len(ring) else 0, test)
+                            inserted = True
+                            break
+                if inserted:
+                    break
+        updated.append((surface, ring))
+    again = not_twice(updated)
+    if not again:
+        return []
+    # 4. Report only edges open both before and after insertion, as the engine does.
+    retained = {(e["surface"], frozenset(e["ends"])) for e in again}
+    return [
+        dict(
+            surface=e["surface"],
+            other_surfaces=e["other_surfaces"],
+            count=e["count"],
+            start=pool[e["ends"][0]].tolist(),
+            end=pool[e["ends"][1]].tolist(),
+        )
+        for e in original
+        if (e["surface"], frozenset(e["ends"])) in retained
+    ]
+
+
+def validate_engine_enclosure(model):
+    """Reject zones that EnergyPlus 24.2 would report as not fully enclosed.
+
+    Parameters
+    ----------
+    model : dict
+        EnergyPlus epJSON object mapping keyed by object type and name.
+
+    Returns
+    -------
+    dict
+        Method identity and the number of zones checked.
+
+    Raises
+    ------
+    ValueError
+        Names the zone, the surface, how often the edge is used and its end points.
+
+    Notes
+    -----
+    Run after ``validate_surfaces`` on the emitted thermal model only. Context shading
+    shells are not thermal zones, so the engine never runs this test on them.
+
+    Examples
+    --------
+    Example::
+
+        from epsm_core.surface_checks import validate_engine_enclosure
+
+        validate_engine_enclosure({"BuildingSurface:Detailed": {}})
+    """
+
+    by_zone = defaultdict(list)
+    for name, obj in model.get("BuildingSurface:Detailed", {}).items():
+        by_zone[obj["zone_name"]].append((name, vertices(obj)))
+    open_zones = []
+    for zone, faces in by_zone.items():
+        edges = engine_open_edges(faces)
+        if edges:
+            first = edges[0]
+            shared = ", ".join(first["other_surfaces"]) or "no other surface"
+            open_zones.append(
+                f"{zone}: {len(edges)} open edge(s); surface {first['surface']} edge "
+                f"{np.round(first['start'], 4).tolist()} to {np.round(first['end'], 4).tolist()} "
+                f"is used {first['count']} time(s) (also on {shared})"
+            )
+    if open_zones:
+        raise ValueError(
+            f"{len(open_zones)} zone(s) not closed at EnergyPlus's 1 cm vertex tolerance: "
+            + "; ".join(open_zones)
+        )
+    return dict(method="energyplus-24.2-isEnclosedVolume-replay-1", zone_count=len(by_zone))

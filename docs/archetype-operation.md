@@ -121,6 +121,9 @@ This bounded roof-model approximation is declared in graph approximations.
 The EnergyPlus 24.2 minimum-edge acceptance threshold remains unchanged. Genuine
 short footprint edges still fail. Shared vertex tuples retain pool identity through
 cyclic ring cleaning. Four existing SE.02 diagnostic geometries now compile.
+Attic walls below 0.002 m², which a short edge or a low eave can still produce, now
+have their roof nodes lifted; edges shorter than about 2 cm can still fail. See
+[sliver attic walls](roofs-and-basements.md#sliver-attic-walls).
 
 
 ### Independent leakage and natural exchange controls (2026-10-04)

@@ -465,9 +465,12 @@ report do not establish local weather accuracy.
 `readiness(engine="energyplus")` also checks Kiva's resolved ground-floor unions
 without opening weather files or initializing EnergyPlus. `preflight_energyplus(spec)`
 provides the same check for a complete `BuildingSpec`. It rejects per-zone floor
-holes, disconnected pieces, overlaps, non-coplanar floors and mixed constructions;
-prescribed monthly ground temperatures remain available for geometry Kiva cannot
-represent. The compiler repeats these checks as a final defensive guard.
+overlaps, non-coplanar floors and mixed constructions; prescribed monthly ground
+temperatures remain available for geometry Kiva cannot represent. A zone floor
+with a courtyard hole or disconnected pieces is accepted: the compiler splits it
+into hole-free pieces on separate foundations, as described in
+[foundation settings](foundations.md#courtyards-and-multi-part-zone-floors). The
+compiler repeats these checks as a final defensive guard.
 
 `run_building(building, weather=weather, directory=...)` captures a snapshot and
 checks EnergyPlus readiness before reading weather, then compiles and executes the
@@ -497,7 +500,15 @@ buffer reduction, schedules and shading assumptions before calculation.
 `readiness(engine="epsm_rc")` accepts cold attics and conditioned basements, which
 RC 0.12 models as zones of one network under its default ISO 52016-1 model, and
 rejects unconditioned basements and attached unconditioned parts, which RC does
-not model.
+not model. Explicit facade shading geometry is accepted for RC only when the RC
+adapter models it: overhangs need `rc_overhang_shading`, and reveals and
+balconies (including balcony screens used as side fins) need
+`rc_facade_detail_shading`. Each keyword defaults to `None`, which detects the
+installed RC: a stable release >=0.12.1 declares overhangs and >=0.13.0 declares
+reveals and balconies. Pass `True` for an adapter that implements them, or
+`False` to keep the rejection. Missing, older or unrecognized RC releases report
+"epsm_rc does not model explicit facade shading geometry". These keywords do not
+affect EnergyPlus readiness.
 Layered window recipes remain available for material inventory; the current
 thermal bridge requires whole-window U-value, SHGC and visible transmittance
 through `WindowElement`, and readiness reports layered windows as unsupported.

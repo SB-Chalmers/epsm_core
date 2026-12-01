@@ -1,3 +1,106 @@
+# Core 0.11.0 — fewer rejected runs, new footprints and a release capabilities file (1 December 2026)
+
+0.10.3 was prepared but never released; its changes ship here. Most runs that Core
+accepted before give the same results. The exceptions, each described below:
+`l_shape` and `u_shape` inputs with a section under 1 m now raise, pitched roofs
+with an attic wall between 0.001 and 0.002 m² move slightly, and run identities change
+because the warm-up settings and Core's source hash are part of them.
+
+## New
+
+- **T, H and courtyard footprints.** `Footprint.t_shape`, `Footprint.h_shape` and
+  `Footprint.courtyard` join `l_shape` and `u_shape`: axis-aligned, anchored at (0, 0),
+  and each rejects non-numeric, nonfinite, nonpositive or non-fitting dimensions with a
+  `ValueError` naming the parameter. See [geometry](docs/geometry.md). (#99)
+- **Courtyards and multi-part zone floors under Kiva.** A zone ground floor with a hole
+  or several parts is split into hole-free pieces, each on its own `Foundation:Kiva`
+  with a share of the exposed perimeter that keeps the zone's `A / P_exp`; basement
+  pieces follow their own ground walls. `report.data["foundation"]["split_floors"]` lists
+  the pieces and is `[]` when nothing was split. Before, such floors were rejected and only
+  prescribed ground temperatures worked. Hole-free floors give the same epJSON. See
+  [foundations](docs/foundations.md). (#101)
+- **RC reveals and balconies.** `Building.readiness(engine="epsm_rc")` no longer lists
+  reveals and balconies as unsupported when a stable epsm_rc 0.13.0 or later is
+  installed. A new keyword `rc_facade_detail_shading` (None detects the installed RC)
+  sits next to `rc_overhang_shading`, and the two are checked independently.
+- **Plain labels.** Every row of `output_capabilities()` has a short `label` and a
+  one-sentence `description` (e.g. "Space heating demand"), also available from
+  `output_label(name)`. Names, units and availability are unchanged; the format stays
+  `epsm-output-capabilities/1` because the fields are additive. (#98)
+- **Release file.** Each published release attaches
+  `output-capabilities-energyplus.json`: `release_output_capabilities()`, the
+  catalogue without a building plus `core_version`. `epsm-core output-capabilities
+  DIR` writes it locally. EPSM Studio reads it instead of keeping its own list. (#98)
+- **Derived outputs.** `derived_outputs` names products computed after a run.
+  `delivered_energy` comes from `epsm_core.delivered_energy` and needs explicit
+  heating or FVP delivery; it is not an engine result field. (#98)
+- **Sliver attic walls.** A pitched roof no longer closes its attic with a wall smaller
+  than EnergyPlus accepts. Every generated attic wall is now at least 0.002 m²
+  (EnergyPlus 24.2 warns below 0.001 m² and acceptance rejected the run as
+  `GEOMETRY_INVARIANT_FAILURE`). Core lifts the roof nodes of a smaller wall by at most
+  0.1 m, records `sliver_attic_wall_removal` in the graph approximations, and leaves
+  plan coordinates and roof coverage unchanged. Buildings whose attic walls are all at
+  least 0.002 m² give the same results. A wall between 0.001 and 0.002 m², which
+  EnergyPlus accepted, is now lifted too, so those buildings move slightly. The
+  anonymised case `sliver-attic-wall` now passes EnergyPlus 24.2; its attic volume grew
+  by 0.23 % and its roof area changed by −0.01 %. See
+  [sliver attic walls](docs/roofs-and-basements.md#sliver-attic-walls). (#92)
+- **Warm-up limit.** `CompilerSettings` now exposes `maximum_number_of_warmup_days`
+  (default 50, was fixed at 25), `minimum_number_of_warmup_days` and both convergence
+  tolerances. Runs that converged within 25 days give the same results; only their run
+  identity changes. A zone that still does not converge is reported as
+  `WARMUP_CONVERGENCE_FAILURE` instead of `ENERGYPLUS_NUMERICAL_FAILURE`. (#90)
+- **Minimum section thickness for parametric footprints.** `Footprint.l_shape`, `u_shape`,
+  `t_shape`, `h_shape` and `courtyard` take a keyword `min_section_m`, default 1.0 m.
+  Every wing, base, stem, crossbar, bridge, wall, cut, notch, recess and courtyard opening
+  must be at least that wide, and the `ValueError` names the section, its value and the
+  limit. **Behaviour change:** `l_shape` and `u_shape` inputs that leave a section under
+  1 m now raise; pass `min_section_m=0` to get the previous strict-fit limits. No shipped
+  test or demo uses such inputs. `l_shape` and `u_shape` now also reject non-numeric,
+  nonfinite and nonpositive dimensions with a `ValueError` naming the parameter, like the
+  other constructors, and their messages for a cut or notch that does not fit changed.
+  Custom outlines passed to `Footprint(exterior=..., holes=...)` are not checked. (#100)
+
+## Fewer rejected runs in dense and complex stock
+
+Runs that are accepted today give the same results. These changes act only on runs that
+Core used to reject; each one records what it did in the run's diagnostics.
+
+- **Shadow capacity.** The opt-in context-shadow retry (`recover_context_shadows=True`)
+  now keeps each simplified neighbour that preserves contact and leaves the rest exact,
+  instead of skipping the whole candidate. If simplified scenes still exceed the
+  PolygonClipping capacity, a last candidate drops neighbours that rise less than 5°
+  above the horizon from the target (`prune_low_obstructions`). On 20 accepted
+  buildings with 40–97 neighbours this changed annual heating demand by 0.00 to
+  −0.09 %. (#91)
+- **Closed attics with approximate view factors.** EnergyPlus's incomplete-view-factor
+  warning is accepted for an unconditioned generated attic when the reciprocity
+  tolerance is at most 0.02 and the row sum is within 0.5 % of ideal
+  (`attic-view-factor-reciprocity-1`). Other zones, larger tolerances and open shells
+  are still rejected. (#93)
+- **Zones open at the engine's tolerance fail before simulation.** EnergyPlus treats
+  points within 1 cm on every axis as one vertex, so a footprint edge of about 1–1.4 cm
+  can open a zone that Core's exact check proves closed. The compiler now replays
+  EnergyPlus 24.2's enclosure test and raises `GEOMETRY_INVARIANT_FAILURE` naming the
+  zone, surface and edge, instead of a `not fully enclosed` warning after the run.
+  Zones EnergyPlus sees as closed are unaffected. (#93)
+- **Psychrometric review, version 2.** Up to 20 wet-bulb temperature excursions (was 5)
+  and 3 near-freezing iteration-limit events (was 1) per annual run. The resultant now
+  has to be a physical wet bulb for the input (at most the dry bulb, within 15 K)
+  instead of within 0.5 °C of zero. Two rejected runs rerun at 12 and 20 timesteps per
+  hour kept their warnings and changed annual heating by under 0.03 %. (#94)
+- **Signal kills.** An EnergyPlus process stopped by a signal (for example an
+  out-of-memory kill) is now an `EXTERNAL_ENVIRONMENT_FAILURE`, not a numerical
+  failure. Its diagnostics name the signal (`terminating_signal`, for example
+  `SIGKILL`) next to the raw return code. (#95)
+- **Model size.** The compile report carries `model_size` (zones, heat transfer,
+  fenestration and shading surfaces, shading vertices, and Kiva foundations and floor
+  area), and signal-killed or timed-out runs copy it into their diagnostics. Batch
+  runners can send the largest models to their own jobs with fewer parallel runs and a
+  longer timeout. Run identities do not change. (#95)
+- Anonymised failing cases and a reproduction script are in
+  `tests/core/fixtures/failures/`.
+
 # Core 0.10.2 — faster snapshots and surface checks (13 November 2026)
 
 Results are unchanged. Capturing, resolving and checking a Building costs less:

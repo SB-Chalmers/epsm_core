@@ -22,7 +22,7 @@ Construction layers are ordered outside to inside. Nominal surface resistances s
 
 Virtual zoning boundaries use air boundaries and add no physical mass. Intermediate slabs are physical reciprocal floor/ceiling pairs across zones. When floors are inside one thermal zone, two internal-mass half-layer faces preserve the slab heat capacity. Takeoffs count each physical slab once.
 
-Ground slabs and below-grade basement walls default to EnergyPlus Kiva. Soil, deep boundary and exposed perimeter assumptions are explicit in `FoundationSpec` and the compilation report. Internal zone edges are excluded from exposed perimeter. Prescribed monthly surface temperatures remain an explicit legacy mode; the former 18°C boundary is no longer the default. Unconditioned basements require explicit basement-ceiling constructions. See [foundation settings and migration](foundations.md).
+Ground slabs and below-grade basement walls default to EnergyPlus Kiva. Soil, deep boundary and exposed perimeter assumptions are explicit in `FoundationSpec` and the compilation report. Internal zone edges are excluded from exposed perimeter. A zone floor with a courtyard hole or several components is split into hole-free pieces, each on its own Kiva foundation. Prescribed monthly surface temperatures remain an explicit legacy mode; the former 18°C boundary is no longer the default. Unconditioned basements require explicit basement-ceiling constructions. See [foundation settings and migration](foundations.md).
 
 Compact roofs carry their thermal boundary directly. Cold attics are sealed unconditioned buffers: insulation is assigned to the occupied ceiling and the exterior weather shell is separate. Pitched roof geometry does not imply occupied attic space or attic ventilation.
 
