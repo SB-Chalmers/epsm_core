@@ -75,6 +75,28 @@ represent one warning family. The parser now merges them, retaining both source
 texts and the recurring total. This fixes double-counting the initial example
 and its summary without merging unrelated convergence warnings.
 
+## Closed attics with approximate view factors
+
+EnergyPlus approximates interior view factors in a zone with many facets and then
+enforces reciprocity. In a large triangulated cold attic the enforced tolerance can
+exceed its 0.001 guideline although the shell is closed, and EnergyPlus reports
+`FixViewFactors: View factors not complete`. Rule `attic-view-factor-reciprocity-1`
+accepts that warning only when:
+
+- every otherwise-unapproved message is this warning, with no severe or fatal
+  messages and a zero return code;
+- the zone is a generated attic space (`_ATTIC_` in its name);
+- the reciprocity tolerance is at most **0.02**; and
+- the row sum is within **0.5 %** of its ideal value (the surface count).
+
+Other zones, larger tolerances and mixed warnings are still rejected. The rule relies
+on the shell being closed. Core checks that before simulation with the same 1 cm
+vertex tolerance as EnergyPlus (see [geometry](geometry.md#closure-at-the-engine-tolerance)),
+so an open attic fails at compile time and never reaches this review. The attic is
+unconditioned, so the approximation reaches heating only through the attic's radiant
+exchange. Accepted messages gain `exception_rule.identifier =
+"attic_view_factor_reciprocity"` and the run records `attic_view_factor_review`.
+
 ## Validation and final disposition
 
 Eligibility sets `warning_review_pending=True`; it never means acceptance.
@@ -129,7 +151,9 @@ specific post-validation review is distinct from such blanket exceptions.
 Unapproved warning-only cases now receive `WARNING_POLICY_REJECTION` rather than
 the catch-all numerical-failure code. Hard convergence/process failures retain
 `ENERGYPLUS_NUMERICAL_FAILURE`; geometry and shadow failures retain their own
-categories. `not fully enclosed` is now recognized as invalid geometry.
+categories. `not fully enclosed` is now recognized as invalid geometry. Since Core
+0.10.3 the compiler also replays the engine's enclosure test, so such a zone normally
+fails as `GEOMETRY_INVARIANT_FAILURE` before EnergyPlus runs, naming the open edge.
 
 ## Reproducibility and verification
 

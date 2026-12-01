@@ -15,6 +15,12 @@ Core used to reject; each one records what it did in the run's diagnostics.
   tolerance is at most 0.02 and the row sum is within 0.5 % of ideal
   (`attic-view-factor-reciprocity-1`). Other zones, larger tolerances and open shells
   are still rejected. (#93)
+- **Zones open at the engine's tolerance fail before simulation.** EnergyPlus treats
+  points within 1 cm on every axis as one vertex, so a footprint edge of about 1–1.4 cm
+  can open a zone that Core's exact check proves closed. The compiler now replays
+  EnergyPlus 24.2's enclosure test and raises `GEOMETRY_INVARIANT_FAILURE` naming the
+  zone, surface and edge, instead of a `not fully enclosed` warning after the run.
+  Zones EnergyPlus sees as closed are unaffected. (#93)
 - **Psychrometric review, version 2.** Up to 20 wet-bulb temperature excursions (was 5)
   and 3 near-freezing iteration-limit events (was 1) per annual run. The resultant now
   has to be a physical wet bulb for the input (at most the dry bulb, within 15 K)
