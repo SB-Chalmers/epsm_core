@@ -9,8 +9,9 @@
 # Research Area of Sustainable Built Environments
 # Chalmers University of Technology, Gothenburg
 # Date created: 2026-09-06 (documentation-header creation; not original file creation)
-# Date modified: 2026-11-30
+# Date modified: 2026-12-01
 # Changelog:
+#   2026-12-01 - Enforce a minimum section thickness in parametric footprint constructors.
 #   2026-11-30 - Add T, H and courtyard footprint constructors with named validation.
 #   2026-10-20 - Export pure polygon scenes; move display lifecycle out of Core.
 #   2026-09-06 - Document geometry interfaces, examples, constraints and processing rationale.
@@ -47,6 +48,12 @@ from shapely import STRtree
 from shapely.geometry import MultiPolygon, Polygon
 
 from .base import Fraction, Nonnegative, Positive, Ring, Spec
+
+DEFAULT_MIN_SECTION_M = 1.0
+"""Default narrowest built section, cut or opening a parametric footprint may have (m)."""
+
+_SECTION_TOLERANCE_M = 1e-9
+"""Floating-point slack so a section exactly at the limit is not rejected by rounding."""
 
 
 class Footprint(Spec):
@@ -276,7 +283,9 @@ class Footprint(Spec):
         return self.polygon.length
 
     @classmethod
-    def l_shape(cls, length_m, width_m, cut_length_m, cut_width_m):
+    def l_shape(
+        cls, length_m, width_m, cut_length_m, cut_width_m, *, min_section_m=DEFAULT_MIN_SECTION_M
+    ):
         """Construct an L footprint by removing the upper-right rectangle.
 
         Parameters
@@ -291,6 +300,10 @@ class Footprint(Spec):
         cut_width_m : float
             Positive upper-right rectangular cut dimension, smaller than the corresponding outer
             dimension.
+        min_section_m : float, optional
+            Narrowest built section, cut or opening allowed, in metres; finite and
+            nonnegative. ``0`` only requires every section to be positive. Default:
+            ``DEFAULT_MIN_SECTION_M`` (1.0).
 
         Returns
         -------
@@ -300,12 +313,15 @@ class Footprint(Spec):
         Raises
         ------
         ValueError
-            Rejected conditions: L cuts must lie strictly inside the outer rectangle.
+            If a dimension is not a finite positive number, a cut does not fit strictly inside
+            the outer rectangle, or a section is thinner than ``min_section_m``. The message
+            names the section, its value and the limit.
 
         Notes
         -----
-        Both cut dimensions must be strictly inside the corresponding outer dimensions, leaving
-        positive wings.
+        Sections checked against ``min_section_m``: both cut dimensions and both wings,
+        ``length_m - cut_length_m`` (the wing along Y) and ``width_m - cut_width_m`` (the wing
+        along X).
 
         Examples
         --------
@@ -316,10 +332,27 @@ class Footprint(Spec):
             assert Footprint.l_shape(10, 8, 3, 2).area_m2 == 74
         """
 
-        # 1. Construct an L footprint by removing the upper-right rectangle.
-        if not (0 < cut_length_m < length_m and 0 < cut_width_m < width_m):
-            raise ValueError("L cuts must lie strictly inside the outer rectangle")
+        # 1. Validate dimensions and sections, then remove the upper-right rectangle.
+        _require_dimensions(
+            "L shape",
+            length_m=length_m,
+            width_m=width_m,
+            cut_length_m=cut_length_m,
+            cut_width_m=cut_width_m,
+        )
+        _require_smaller("L shape", "cut_length_m", cut_length_m, "length_m", length_m)
+        _require_smaller("L shape", "cut_width_m", cut_width_m, "width_m", width_m)
         inner_x, inner_y = length_m - cut_length_m, width_m - cut_width_m
+        _require_sections(
+            "L shape",
+            min_section_m,
+            {
+                "cut_length_m": cut_length_m,
+                "cut_width_m": cut_width_m,
+                "wing (length_m - cut_length_m)": inner_x,
+                "wing (width_m - cut_width_m)": inner_y,
+            },
+        )
         return cls(
             exterior=(
                 (0, 0),
@@ -332,7 +365,15 @@ class Footprint(Spec):
         )
 
     @classmethod
-    def u_shape(cls, length_m, width_m, notch_length_m, notch_depth_m):
+    def u_shape(
+        cls,
+        length_m,
+        width_m,
+        notch_length_m,
+        notch_depth_m,
+        *,
+        min_section_m=DEFAULT_MIN_SECTION_M,
+    ):
         """Construct a U footprint with a centred notch opening toward +Y.
 
         Parameters
@@ -345,6 +386,10 @@ class Footprint(Spec):
             Centred U-notch width or depth in metres, leaving positive wings and base.
         notch_depth_m : float
             Centred U-notch width or depth in metres, leaving positive wings and base.
+        min_section_m : float, optional
+            Narrowest built section, cut or opening allowed, in metres; finite and
+            nonnegative. ``0`` only requires every section to be positive. Default:
+            ``DEFAULT_MIN_SECTION_M`` (1.0).
 
         Returns
         -------
@@ -354,12 +399,15 @@ class Footprint(Spec):
         Raises
         ------
         ValueError
-            Rejected conditions: U notch must leave positive wings and base.
+            If a dimension is not a finite positive number, the notch does not fit strictly
+            inside the outer rectangle, or a section is thinner than ``min_section_m``. The
+            message names the section, its value and the limit.
 
         Notes
         -----
-        The notch must be strictly smaller than the outer dimensions; left and right wings are
-        symmetric.
+        Left and right wings are symmetric. Sections checked against ``min_section_m``: the
+        notch length and depth, each side wing ``(length_m - notch_length_m) / 2`` and the
+        base ``width_m - notch_depth_m``.
 
         Examples
         --------
@@ -370,11 +418,28 @@ class Footprint(Spec):
             assert Footprint.u_shape(10, 8, 4, 3).area_m2 == 68
         """
 
-        # 1. Construct a U footprint with a centred notch opening toward +Y.
-        if not (0 < notch_length_m < length_m and 0 < notch_depth_m < width_m):
-            raise ValueError("U notch must leave positive wings and base")
+        # 1. Validate dimensions and sections, then cut a centred notch opening toward +Y.
+        _require_dimensions(
+            "U shape",
+            length_m=length_m,
+            width_m=width_m,
+            notch_length_m=notch_length_m,
+            notch_depth_m=notch_depth_m,
+        )
+        _require_smaller("U shape", "notch_length_m", notch_length_m, "length_m", length_m)
+        _require_smaller("U shape", "notch_depth_m", notch_depth_m, "width_m", width_m)
         left, right = (length_m - notch_length_m) / 2, (length_m + notch_length_m) / 2
         base = width_m - notch_depth_m
+        _require_sections(
+            "U shape",
+            min_section_m,
+            {
+                "notch_length_m": notch_length_m,
+                "notch_depth_m": notch_depth_m,
+                "side wing ((length_m - notch_length_m) / 2)": left,
+                "base (width_m - notch_depth_m)": base,
+            },
+        )
         return cls(
             exterior=(
                 (0, 0),
@@ -389,7 +454,15 @@ class Footprint(Spec):
         )
 
     @classmethod
-    def t_shape(cls, length_m, width_m, stem_width_m, crossbar_depth_m):
+    def t_shape(
+        cls,
+        length_m,
+        width_m,
+        stem_width_m,
+        crossbar_depth_m,
+        *,
+        min_section_m=DEFAULT_MIN_SECTION_M,
+    ):
         """Construct an upright T footprint with its crossbar along the +Y edge.
 
         Parameters
@@ -404,6 +477,10 @@ class Footprint(Spec):
         crossbar_depth_m : float
             Depth of the crossbar along Y in metres, measured down from the +Y edge;
             strictly smaller than ``width_m``.
+        min_section_m : float, optional
+            Narrowest built section, cut or opening allowed, in metres; finite and
+            nonnegative. ``0`` only requires every section to be positive. Default:
+            ``DEFAULT_MIN_SECTION_M`` (1.0).
 
         Returns
         -------
@@ -413,12 +490,15 @@ class Footprint(Spec):
         Raises
         ------
         ValueError
-            If a dimension is not a finite positive number, or the stem or crossbar does not
-            fit strictly inside the outer rectangle. The message names the dimension.
+            If a dimension is not a finite positive number, the stem or crossbar does not fit
+            strictly inside the outer rectangle, or a section is thinner than
+            ``min_section_m``. The message names the section, its value and the limit.
 
         Notes
         -----
-        The stem runs from y = 0 up to the crossbar. Both overhangs of the crossbar are
+        The stem runs from y = 0 up to the crossbar. Sections checked against
+        ``min_section_m``: the stem width, the crossbar depth, the stem length
+        ``width_m - crossbar_depth_m`` and both crossbar overhangs
         ``(length_m - stem_width_m) / 2``.
 
         Examples
@@ -430,7 +510,8 @@ class Footprint(Spec):
             assert Footprint.t_shape(20, 15, 8, 6).area_m2 == 192
         """
 
-        # 1. Validate dimensions, then trace the outline counter-clockwise from (left, 0).
+        # 1. Validate dimensions and sections, then trace the outline counter-clockwise from
+        #    (left, 0).
         _require_dimensions(
             "T shape",
             length_m=length_m,
@@ -442,6 +523,16 @@ class Footprint(Spec):
         _require_smaller("T shape", "crossbar_depth_m", crossbar_depth_m, "width_m", width_m)
         left, right = (length_m - stem_width_m) / 2, (length_m + stem_width_m) / 2
         neck = width_m - crossbar_depth_m
+        _require_sections(
+            "T shape",
+            min_section_m,
+            {
+                "stem_width_m": stem_width_m,
+                "crossbar_depth_m": crossbar_depth_m,
+                "stem length (width_m - crossbar_depth_m)": neck,
+                "overhang ((length_m - stem_width_m) / 2)": left,
+            },
+        )
         return cls(
             exterior=(
                 (left, 0),
@@ -456,7 +547,9 @@ class Footprint(Spec):
         )
 
     @classmethod
-    def h_shape(cls, length_m, width_m, wing_width_m, bridge_depth_m):
+    def h_shape(
+        cls, length_m, width_m, wing_width_m, bridge_depth_m, *, min_section_m=DEFAULT_MIN_SECTION_M
+    ):
         """Construct an H footprint: two full-width wings joined by a centred bridge.
 
         Parameters
@@ -471,6 +564,10 @@ class Footprint(Spec):
         bridge_depth_m : float
             Depth of the bridge along Y in metres, centred in Y; strictly smaller than
             ``width_m``.
+        min_section_m : float, optional
+            Narrowest built section, cut or opening allowed, in metres; finite and
+            nonnegative. ``0`` only requires every section to be positive. Default:
+            ``DEFAULT_MIN_SECTION_M`` (1.0).
 
         Returns
         -------
@@ -480,14 +577,16 @@ class Footprint(Spec):
         Raises
         ------
         ValueError
-            If a dimension is not a finite positive number, the wings overlap or meet, or the
-            bridge does not fit strictly inside the outer width. The message names the
-            dimension.
+            If a dimension is not a finite positive number, the wings overlap or meet, the
+            bridge does not fit strictly inside the outer width, or a section is thinner than
+            ``min_section_m``. The message names the section, its value and the limit.
 
         Notes
         -----
         The bridge spans ``length_m - 2 * wing_width_m`` between the wings. The recesses
-        above and below it are each ``(width_m - bridge_depth_m) / 2`` deep.
+        above and below it are each ``(width_m - bridge_depth_m) / 2`` deep. Sections checked
+        against ``min_section_m``: the wing width, the bridge depth, the bridge span and both
+        recesses.
 
         Examples
         --------
@@ -498,7 +597,8 @@ class Footprint(Spec):
             assert Footprint.h_shape(30, 20, 8, 6).area_m2 == 404
         """
 
-        # 1. Validate dimensions, then trace the outline counter-clockwise from (0, 0).
+        # 1. Validate dimensions and sections, then trace the outline counter-clockwise from
+        #    (0, 0).
         _require_dimensions(
             "H shape",
             length_m=length_m,
@@ -510,6 +610,16 @@ class Footprint(Spec):
         _require_smaller("H shape", "bridge_depth_m", bridge_depth_m, "width_m", width_m)
         inner_left, inner_right = wing_width_m, length_m - wing_width_m
         low, high = (width_m - bridge_depth_m) / 2, (width_m + bridge_depth_m) / 2
+        _require_sections(
+            "H shape",
+            min_section_m,
+            {
+                "wing_width_m": wing_width_m,
+                "bridge_depth_m": bridge_depth_m,
+                "bridge span (length_m - 2 * wing_width_m)": length_m - 2 * wing_width_m,
+                "recess ((width_m - bridge_depth_m) / 2)": low,
+            },
+        )
         return cls(
             exterior=(
                 (0, 0),
@@ -528,7 +638,15 @@ class Footprint(Spec):
         )
 
     @classmethod
-    def courtyard(cls, length_m, width_m, courtyard_length_m, courtyard_width_m):
+    def courtyard(
+        cls,
+        length_m,
+        width_m,
+        courtyard_length_m,
+        courtyard_width_m,
+        *,
+        min_section_m=DEFAULT_MIN_SECTION_M,
+    ):
         """Construct a rectangular footprint with one centred rectangular courtyard.
 
         Parameters
@@ -541,6 +659,10 @@ class Footprint(Spec):
             Courtyard dimension along X in metres; strictly smaller than ``length_m``.
         courtyard_width_m : float
             Courtyard dimension along Y in metres; strictly smaller than ``width_m``.
+        min_section_m : float, optional
+            Narrowest built section, cut or opening allowed, in metres; finite and
+            nonnegative. ``0`` only requires every section to be positive. Default:
+            ``DEFAULT_MIN_SECTION_M`` (1.0).
 
         Returns
         -------
@@ -550,13 +672,17 @@ class Footprint(Spec):
         Raises
         ------
         ValueError
-            If a dimension is not a finite positive number, or the courtyard does not fit
-            strictly inside the outer rectangle. The message names the dimension.
+            If a dimension is not a finite positive number, the courtyard does not fit strictly
+            inside the outer rectangle, or a section is thinner than ``min_section_m``. The
+            message names the section, its value and the limit.
 
         Notes
         -----
         The courtyard is centred, so opposite walls are equally thick. The exterior is
-        counter-clockwise and the hole clockwise.
+        counter-clockwise and the hole clockwise. Sections checked against
+        ``min_section_m``: both courtyard dimensions, the walls beside it along X
+        ``(length_m - courtyard_length_m) / 2`` and along Y
+        ``(width_m - courtyard_width_m) / 2``.
 
         Examples
         --------
@@ -567,7 +693,8 @@ class Footprint(Spec):
             assert Footprint.courtyard(30, 20, 10, 6).area_m2 == 540
         """
 
-        # 1. Validate dimensions, then centre a clockwise hole in the outer rectangle.
+        # 1. Validate dimensions and sections, then centre a clockwise hole in the outer
+        #    rectangle.
         _require_dimensions(
             "Courtyard",
             length_m=length_m,
@@ -581,6 +708,16 @@ class Footprint(Spec):
         _require_smaller("Courtyard", "courtyard_width_m", courtyard_width_m, "width_m", width_m)
         x0, x1 = (length_m - courtyard_length_m) / 2, (length_m + courtyard_length_m) / 2
         y0, y1 = (width_m - courtyard_width_m) / 2, (width_m + courtyard_width_m) / 2
+        _require_sections(
+            "Courtyard",
+            min_section_m,
+            {
+                "courtyard_length_m": courtyard_length_m,
+                "courtyard_width_m": courtyard_width_m,
+                "wall ((length_m - courtyard_length_m) / 2)": x0,
+                "wall ((width_m - courtyard_width_m) / 2)": y0,
+            },
+        )
         return cls(
             exterior=((0, 0), (length_m, 0), (length_m, width_m), (0, width_m)),
             holes=(((x0, y0), (x0, y1), (x1, y1), (x1, y0)),),
@@ -644,6 +781,50 @@ def _require_smaller(shape, name, value, limit_name, limit):
         raise ValueError(
             f"{shape} {name} ({value!r}) must be smaller than {limit_name} ({limit!r})"
         )
+
+
+def _require_sections(shape, min_section_m, sections):
+    """Reject a built section, cut or opening thinner than ``min_section_m``.
+
+    Parameters
+    ----------
+    shape : str
+        Shape name used to start the error message.
+    min_section_m : float
+        Narrowest allowed section in metres; finite and nonnegative. ``0`` only requires
+        every section to be positive.
+    sections : dict[str, float]
+        Section widths in metres, keyed by the label shown in the message.
+
+    Raises
+    ------
+    ValueError
+        If ``min_section_m`` is not a finite nonnegative number, or a section is not
+        positive or is thinner than ``min_section_m``.
+
+    Notes
+    -----
+    A section within ``_SECTION_TOLERANCE_M`` (1 nm) of the limit passes, so a section that
+    is exactly at the limit is not rejected by floating-point rounding.
+
+    Examples
+    --------
+    Example::
+
+        _require_sections("T shape", 1.0, {"stem_width_m": 8.0})
+    """
+
+    if isinstance(min_section_m, bool) or not isinstance(min_section_m, Real):
+        raise ValueError(f"{shape} min_section_m must be a number, got {min_section_m!r}")
+    if not isfinite(min_section_m) or min_section_m < 0:
+        raise ValueError(
+            f"{shape} min_section_m must be finite and nonnegative, got {min_section_m!r}"
+        )
+    for label, value in sections.items():
+        if value <= 0 or value < min_section_m - _SECTION_TOLERANCE_M:
+            raise ValueError(
+                f"{shape} {label} is {value:g} m, thinner than min_section_m ({min_section_m:g} m)"
+            )
 
 
 class RoofSpec(Spec):
