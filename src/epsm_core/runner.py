@@ -178,7 +178,8 @@ class EnergyPlusRunner:
             Permit bounded 24.2 psychrometric warnings after full output validation
             for annual heating. False restores warning-strict behavior. Default True.
         recover_context_shadows : bool
-            Opt in to audited 1 m then 2 m context-only simplification after a
+            Opt in to audited 1 m then 2 m context-only simplification, then a last
+            candidate without neighbours below a 5 degree obstruction angle, after a
             pure shadow-capacity failure. Defaults False; supplied outlines remain
             strict unless enabled. See docs/shadow-recovery.md.
         warning_rules : sequence of WarningRule

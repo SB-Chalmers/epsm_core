@@ -47,9 +47,30 @@ control changed by **0.012086%**. Some warnings persisted, while reported timest
 wet-bulb outputs remained within ordinary weather ranges. This supports a narrow
 annual-heating disposition, not a general exception for convergence warnings.
 
+### Version 2 (Core 0.10.3, #94)
+
+A full-stock rerun on Core 0.10.0 with actual-year SMHI weather found runs that
+the version 1 limits still rejected: 84 runs on 28 buildings with more than five
+temperature excursions (one house had seven, with internal estimates of −118 to
+−147°C), and 45 runs on 15 buildings with an iteration-limit warning whose final
+wet bulb was not near zero (for example 4.58°C → 2.43°C at w = 0.0019 kg/kg and
+101,243 Pa). All were ideal-loads models without humidity control.
+
+The −147°C values are the internal wet-bulb iteration estimates described above,
+not temperatures of a zone, node or ventilation stream; the final review below
+still requires every reported zone temperature to lie inside the psychrometric
+domain. The 2.43°C result is a physical wet bulb for its input: version 1's
+±0.5°C bound only reflected that the earlier audited cases sat near freezing.
+Two rejected runs rerun at 12 and 20 timesteps per hour kept their warnings and
+changed annual heating by under 0.03%, so version 2 widens the evidence rather
+than changing model inputs. Both cases are reproducible from
+`tests/core/fixtures/failures/` (`psychro-temperature-range`, `psychro-wetbulb`)
+with `reproduce.py`; they fail only on their actual-year weather and are accepted
+on public TMYx files.
+
 ## Eligibility before output validation
 
-The default review (`psychrometric-annual-heating-1`) requires:
+The default review (`psychrometric-annual-heating-2`) requires:
 
 - EnergyPlus **24.2**, process return code zero, a successful-completion marker,
   and no severe/fatal messages.
@@ -62,11 +83,14 @@ The default review (`psychrometric-annual-heating-1`) requires:
 
 | Reviewed message | Additional evidence | Annual occurrence limit |
 | --- | --- | ---: |
-| `Temperature out of range [-100. to 200.] (PsyPsatFnTemp)` | All reported callers are exactly `PsyTwbFnTdbWPb`. | 5 |
-| `WetBulb not converged after 101/max iterations(PsyTwbFnTdbWPb)` | Detailed dry bulb 0–5°C, humidity ratio 0–0.01 kg/kg, pressure 31,000–120,000 Pa, final wet bulb within ±0.5°C. | 1 |
+| `Temperature out of range [-100. to 200.] (PsyPsatFnTemp)` | All reported callers are exactly `PsyTwbFnTdbWPb`. | 20 |
+| `WetBulb not converged after 101/max iterations(PsyTwbFnTdbWPb)` | Detailed dry bulb 0–10°C, humidity ratio 0–0.01 kg/kg, pressure 31,000–120,000 Pa, final wet bulb a physical wet bulb for the input: at most the dry bulb (+0.01 K) and no more than 15 K below it. | 3 |
 
-The limits conservatively bound the audited evidence, including the observed
-five excursions in a finer-timestep variant. They are engineering review limits,
+The limits bound the audited evidence: version 1 allowed 5 excursions and 1
+iteration-limit event with a final wet bulb within ±0.5°C, from the observed
+five excursions in a finer-timestep variant; version 2 raised them after the
+re-audit described above. The applied version and limits are recorded in each
+run's `warning_review` metadata. They are engineering review limits,
 not universal scientific guarantees. Missing detailed context, other callers,
 other engine versions, or counts above these limits retain rejection.
 
