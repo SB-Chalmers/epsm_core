@@ -1,5 +1,16 @@
-# Unreleased
+# Unreleased — output capabilities as a release file, minimum footprint sections
 
+- **Plain labels.** Every row of `output_capabilities()` has a short `label` and a
+  one-sentence `description` (e.g. "Space heating demand"), also available from
+  `output_label(name)`. Names, units and availability are unchanged; the format stays
+  `epsm-output-capabilities/1` because the fields are additive. (#98)
+- **Release file.** Each published release attaches
+  `output-capabilities-energyplus.json`: `release_output_capabilities()`, the
+  catalogue without a building plus `core_version`. `epsm-core output-capabilities
+  DIR` writes it locally. EPSM Studio reads it instead of keeping its own list. (#98)
+- **Derived outputs.** `derived_outputs` names products computed after a run.
+  `delivered_energy` comes from `epsm_core.delivered_energy` and needs explicit
+  heating or FVP delivery; it is not an engine result field. (#98)
 - **Minimum section thickness for parametric footprints.** `Footprint.l_shape`, `u_shape`,
   `t_shape`, `h_shape` and `courtyard` take a keyword `min_section_m`, default 1.0 m.
   Every wing, base, stem, crossbar, bridge, wall, cut, notch, recess and courtyard opening
@@ -35,7 +46,13 @@ Core used to reject; each one records what it did in the run's diagnostics.
   hour kept their warnings and changed annual heating by under 0.03 %. (#94)
 - **Signal kills.** An EnergyPlus process stopped by a signal (for example an
   out-of-memory kill) is now an `EXTERNAL_ENVIRONMENT_FAILURE`, not a numerical
-  failure. (#95)
+  failure. Its diagnostics name the signal (`terminating_signal`, for example
+  `SIGKILL`) next to the raw return code. (#95)
+- **Model size.** The compile report carries `model_size` (zones, heat transfer,
+  fenestration and shading surfaces, shading vertices, and Kiva foundations and floor
+  area), and signal-killed or timed-out runs copy it into their diagnostics. Batch
+  runners can send the largest models to their own jobs with fewer parallel runs and a
+  longer timeout. Run identities do not change. (#95)
 - Anonymised failing cases and a reproduction script are in
   `tests/core/fixtures/failures/`.
 
