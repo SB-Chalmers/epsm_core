@@ -11,6 +11,17 @@
 - **Derived outputs.** `derived_outputs` names products computed after a run.
   `delivered_energy` comes from `epsm_core.delivered_energy` and needs explicit
   heating or FVP delivery; it is not an engine result field. (#98)
+- **Sliver attic walls.** A pitched roof no longer closes its attic with a wall smaller
+  than EnergyPlus accepts. Every generated attic wall is now at least 0.002 m²
+  (EnergyPlus 24.2 warns below 0.001 m² and acceptance rejected the run as
+  `GEOMETRY_INVARIANT_FAILURE`). Core lifts the roof nodes of a smaller wall by at most
+  0.1 m, records `sliver_attic_wall_removal` in the graph approximations, and leaves
+  plan coordinates and roof coverage unchanged. Buildings whose attic walls are all at
+  least 0.002 m² give the same results. A wall between 0.001 and 0.002 m², which
+  EnergyPlus accepted, is now lifted too, so those buildings move slightly. The
+  anonymised case `sliver-attic-wall` now passes EnergyPlus 24.2; its attic volume grew
+  by 0.23 % and its roof area changed by −0.01 %. See
+  [sliver attic walls](docs/roofs-and-basements.md#sliver-attic-walls). (#92)
 - **Warm-up limit.** `CompilerSettings` now exposes `maximum_number_of_warmup_days`
   (default 50, was fixed at 25), `minimum_number_of_warmup_days` and both convergence
   tolerances. Runs that converged within 25 days give the same results; only their run
