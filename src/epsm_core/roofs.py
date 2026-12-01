@@ -9,8 +9,9 @@
 # Research Area of Sustainable Built Environments
 # Chalmers University of Technology, Gothenburg
 # Date created: 2026-09-06 (documentation-header creation; not original file creation)
-# Date modified: 2026-10-05
+# Date modified: 2026-12-01
 # Changelog:
+#   2026-12-01 - Lift eave nodes of attic walls below 0.002 m2 so EnergyPlus accepts them (#92).
 #   2026-10-05 - Preserve convex gable walls as single faces to avoid short floor T junctions.
 #   2026-10-05 - Reject zero-clearance roof facets before creating duplicate boundaries.
 #   2026-10-03 - Preserve strict generated-edge checks and pooled vertex identity.
@@ -97,6 +98,141 @@ def _unsplit_convex_attic_wall(candidates, base):
     if np.any(turn <= 1.000001e-6):
         return None
     return points
+
+
+# EnergyPlus 24.2 warns "Very small surface area" below 0.001 m2 and acceptance rejects
+# the run. Generated attic walls keep a twofold margin.
+ENERGYPLUS_SMALL_SURFACE_AREA_M2 = 0.001
+MIN_ATTIC_WALL_AREA_M2 = 0.002
+# Largest lift of an eave node that removes a sliver attic wall. A wall that needs more
+# sits on a footprint edge of about 2 cm, which footprint preparation must fix.
+MAX_SLIVER_EAVE_LIFT_M = 0.1
+
+
+def _attic_walls(faces, polygon, part_id, base):
+    """Close the attic shell with walls between the attic floor and the roof edge.
+
+    Parameters
+    ----------
+    faces : list[list[list[float]]]
+        Roof triangles of world (x, y, z) coordinates in metres.
+    polygon : Polygon
+        Planar part footprint in metres, with courtyard interiors.
+    part_id : str
+        Part identifier used to name facade edges.
+    base : float
+        Attic floor elevation in metres.
+
+    Returns
+    -------
+    list[tuple[str, list[list[float]]]]
+        Facade identity and vertices of each attic wall, in emission order.
+
+    Notes
+    -----
+    Roof boundary vertices include ridge intersections and hole rings. Ridge and
+    boundary nodes close gable and eave walls without mismatched cuts. Segments with no
+    rise above the attic floor emit no wall.
+    """
+    from shapely.geometry import Point
+
+    points = {tuple(v) for face in faces for v in face}
+    walls = []
+    for fid, a, b in facade_edges(polygon, part_id):
+        line = LineString([a, b])
+        candidates = []
+        for x, y, z in points:
+            if line.distance(Point(x, y)) < 1e-7:
+                candidates.append((line.project(Point(x, y)), x, y, z))
+        candidates = sorted(set(candidates))
+        complete_wall = _unsplit_convex_attic_wall(candidates, base)
+        if complete_wall is not None:
+            walls.append((fid, complete_wall))
+            continue
+        for left, right in zip(candidates, candidates[1:]):
+            _, x0, y0, z0 = left
+            _, x1, y1, z1 = right
+            if math.dist((x0, y0), (x1, y1)) < 1e-8 or max(z0, z1) - base < 1e-8:
+                continue
+            v = [[x0, y0, base], [x1, y1, base], [x1, y1, z1], [x0, y0, z0]]
+            v = [p for i, p in enumerate(v) if math.dist(p, v[i - 1]) > 1e-8]
+            walls.append((fid, v))
+    return walls
+
+
+def _lift_sliver_attic_walls(faces, polygon, part_id, base):
+    """Raise the eave nodes of attic walls below the minimum area.
+
+    Parameters
+    ----------
+    faces : list[list[list[float]]]
+        Roof triangles from roof_faces; heights are changed in place.
+    polygon : Polygon
+        Planar part footprint in metres.
+    part_id : str
+        Part identifier used to name facade edges.
+    base : float
+        Attic floor elevation in metres.
+
+    Returns
+    -------
+    tuple[list, dict or None]
+        Roof triangles, and a record of the lifted nodes (count and largest lift in
+        metres), or None when nothing changed.
+
+    Raises
+    ------
+    ValueError
+        An attic wall is below EnergyPlus's small-surface limit and needs a lift larger
+        than MAX_SLIVER_EAVE_LIFT_M.
+
+    Notes
+    -----
+    A short footprint edge, or an eave whose roof plane is only a centimetre or two
+    above the attic floor, closes the shell with a wall that passes the edge checks
+    but is smaller than EnergyPlus accepts (issue #92). Every roof node on such a wall
+    is raised to at least ``MIN_ATTIC_WALL_AREA_M2 / edge length`` above the attic
+    floor (and at least MIN_GENERATED_EDGE_M), so the wall reaches the minimum area.
+    Plan (x, y) coordinates and projected roof coverage never change. Roof triangles
+    stay planar with upward normals, and every wall is rebuilt from the same nodes, so
+    the shell stays closed. Lifting only enlarges the neighbouring walls and roof
+    clearance; lowering the eave instead can leave a small roof triangle lying on the
+    attic floor. A wall that would need a larger lift is left as it is when
+    EnergyPlus accepts its area, and rejected otherwise.
+    """
+    lifted = {}
+    for _ in range(8):
+        heights = {}
+        for _, wall in _attic_walls(faces, polygon, part_id, base):
+            area = properties(np.array(wall))[0]
+            if area >= MIN_ATTIC_WALL_AREA_M2:
+                continue
+            plan = {(x, y) for x, y, _ in wall}
+            length = max(math.dist(p, q) for p in plan for q in plan)
+            target = max(MIN_ATTIC_WALL_AREA_M2 * (1 + 1e-6) / length, MIN_GENERATED_EDGE_M)
+            if target > MAX_SLIVER_EAVE_LIFT_M:
+                if area < ENERGYPLUS_SMALL_SURFACE_AREA_M2:
+                    raise ValueError(
+                        f"Attic wall of {part_id} has area {area:.2g} m2 on a "
+                        f"{length:.3f} m footprint edge; run "
+                        "epsm_core.prepare_geometry and review its acceptance"
+                    )
+                continue
+            for xy in plan:
+                heights[xy] = max(heights.get(xy, base), base + target)
+        changed = False
+        for face in faces:
+            for p in face:
+                xy = (p[0], p[1])
+                if xy in heights and heights[xy] - p[2] > 1e-9:
+                    lifted[xy] = max(lifted.get(xy, 0.0), heights[xy] - p[2])
+                    p[2] = heights[xy]
+                    changed = True
+        if not changed:
+            break
+    if not lifted:
+        return faces, None
+    return faces, {"nodes": len(lifted), "maximum_lift_m": max(lifted.values())}
 
 
 def backend_versions():
@@ -490,6 +626,20 @@ def apply_roofs(spec, polygons, graph):
         zone = old[0].zone
         base = part.storey_elevations_m[-1]
         faces = roof_faces(polygon, roof, base, spec.geometry.orientation_deg)
+        faces, lifted = _lift_sliver_attic_walls(faces, polygon, part.identifier, base)
+        if lifted:
+            graph.approximations.append(
+                {
+                    "kind": "sliver_attic_wall_removal",
+                    "part_id": part.identifier,
+                    "minimum_area_m2": MIN_ATTIC_WALL_AREA_M2,
+                    "lifted_nodes": lifted["nodes"],
+                    "maximum_adjustment_m": lifted["maximum_lift_m"],
+                    "source_xy_changed": False,
+                    "basis": "EnergyPlus 24.2 small-surface warning below 0.001 m2",
+                    "operation": "lift_eave_nodes_of_subminimum_attic_walls",
+                }
+            )
         if roof.shape in ("gable", "mono_pitch"):
             graph.approximations.append(
                 {
@@ -563,33 +713,9 @@ def apply_roofs(spec, polygons, graph):
 
         for i, v in enumerate(faces):
             add(v, "Roof", i)
-        # Roof boundary vertices include ridge intersections and hole rings.
-        # 3. Use ridge and boundary nodes to close gable/edge walls without mismatched cuts.
-        points = {tuple(v) for face in faces for v in face}
-        wi = 0
-        for fid, a, b in facade_edges(polygon, part.identifier):
-            line = LineString([a, b])
-            candidates = []
-            from shapely.geometry import Point
-
-            for x, y, z in points:
-                if line.distance(Point(x, y)) < 1e-7:
-                    candidates.append((line.project(Point(x, y)), x, y, z))
-            candidates = sorted(set(candidates))
-            complete_wall = _unsplit_convex_attic_wall(candidates, base)
-            if complete_wall is not None:
-                add(complete_wall, "Wall", wi, fid)
-                wi += 1
-                continue
-            for left, right in zip(candidates, candidates[1:]):
-                _, x0, y0, z0 = left
-                _, x1, y1, z1 = right
-                if math.dist((x0, y0), (x1, y1)) < 1e-8 or max(z0, z1) - base < 1e-8:
-                    continue
-                v = [[x0, y0, base], [x1, y1, base], [x1, y1, z1], [x0, y0, z0]]
-                v = [p for i, p in enumerate(v) if math.dist(p, v[i - 1]) > 1e-8]
-                add(v, "Wall", wi, fid)
-                wi += 1
+        # 3. Close gable/edge walls from ridge and boundary nodes (see _attic_walls).
+        for wi, (fid, v) in enumerate(_attic_walls(faces, polygon, part.identifier, base)):
+            add(v, "Wall", wi, fid)
         # 4. Integrate triangular heights to update actual attic volume rather than the
         # placeholder extrusion.
         volume = sum(

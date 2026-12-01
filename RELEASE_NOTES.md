@@ -1,3 +1,17 @@
+# Unreleased
+
+- **Sliver attic walls.** A pitched roof no longer closes its attic with a wall smaller
+  than EnergyPlus accepts. Every generated attic wall is now at least 0.002 m²
+  (EnergyPlus 24.2 warns below 0.001 m² and acceptance rejected the run as
+  `GEOMETRY_INVARIANT_FAILURE`). Core lifts the roof nodes of a smaller wall by at most
+  0.1 m, records `sliver_attic_wall_removal` in the graph approximations, and leaves
+  plan coordinates and roof coverage unchanged. Buildings whose attic walls are all at
+  least 0.002 m² give the same results. A wall between 0.001 and 0.002 m², which
+  EnergyPlus accepted, is now lifted too, so those buildings move slightly. The
+  anonymised case `sliver-attic-wall` now passes EnergyPlus 24.2; its attic volume grew
+  by 0.23 % and its roof area changed by −0.01 %. See
+  [sliver attic walls](docs/roofs-and-basements.md#sliver-attic-walls). (#92)
+
 # Core 0.10.3 — fewer rejected runs in dense and complex stock (27 November 2026)
 
 Runs that are accepted today give the same results. These changes act only on runs that
