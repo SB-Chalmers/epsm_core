@@ -127,9 +127,12 @@ Generic convergence failures cannot be waived by a broad rule. The runner's
 specific post-validation review is distinct from such blanket exceptions.
 
 Unapproved warning-only cases now receive `WARNING_POLICY_REJECTION` rather than
-the catch-all numerical-failure code. Hard convergence/process failures retain
-`ENERGYPLUS_NUMERICAL_FAILURE`; geometry and shadow failures retain their own
-categories. `not fully enclosed` is now recognized as invalid geometry.
+the catch-all numerical-failure code. A zone that does not converge within the
+warm-up limit (`CheckWarmupConvergence ... did not converge after N warmup days`) is
+categorized `warmup_convergence_failure` and receives `WARMUP_CONVERGENCE_FAILURE`;
+raise `CompilerSettings.maximum_number_of_warmup_days` to rerun it. Other hard
+convergence/process failures retain `ENERGYPLUS_NUMERICAL_FAILURE`; geometry and
+shadow failures retain their own categories. `not fully enclosed` is now recognized as invalid geometry.
 
 ## Reproducibility and verification
 

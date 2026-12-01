@@ -586,10 +586,12 @@ class EnergyPlusCompiler:
             north_axis=0,
             terrain="Suburbs",
             solar_distribution="FullExterior",
-            loads_convergence_tolerance_value=0.04,
-            temperature_convergence_tolerance_value=0.4,
-            maximum_number_of_warmup_days=25,
-            minimum_number_of_warmup_days=1,
+            loads_convergence_tolerance_value=self.settings.loads_convergence_tolerance_value,
+            temperature_convergence_tolerance_value=(
+                self.settings.temperature_convergence_tolerance_value
+            ),
+            maximum_number_of_warmup_days=self.settings.maximum_number_of_warmup_days,
+            minimum_number_of_warmup_days=self.settings.minimum_number_of_warmup_days,
         )
         add(
             "SimulationControl",
