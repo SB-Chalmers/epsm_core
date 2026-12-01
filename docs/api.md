@@ -16,7 +16,7 @@ The package version is `0.8.0`. Simulation identity combines input content, recu
 | `RoofSpec` | Roof geometry and attic topology; optional per-part replacement |
 | `FacadeSpec` | Default glazing, window layout, WWR, overrides and attached shading |
 | `ContextSpec` | Explicit neighbouring buildings, generation metadata and bounded small-cap preparation (`simplify_small_caps=False` retains exact outlines) |
-| `CompilerSettings` | Engine controls such as maximum shadow figures |
+| `CompilerSettings` | Engine controls: extra hourly outputs, warm-up day limits and convergence tolerances |
 | `BuildingBuilder` | Bundled Sveby or caller-owned assumptions merged with known observations |
 | `SvebyResidentialSpec` | Versioned residential normal-use values, mappings and completion-default disclosure |
 | `EnergyPlusCompiler` / `EnergyPlusRunner` | Validated model output / isolated simulation |
@@ -105,6 +105,25 @@ DHW energy, zone mean temperature and enclosure transmitted solar, plus monthly 
 RunPeriod energy/solar totals. Hourly energy also supplies hourly-average load peaks.
 Supply-air thermal demand and zone-total energy retain distinct meanings.
 
+Warm-up is configurable on the same settings object. EnergyPlus repeats the first day
+until every zone's loads and temperatures change less than the tolerances between
+consecutive days, or until the maximum is reached:
+
+```python
+settings = CompilerSettings(
+    maximum_number_of_warmup_days=50,            # default 50 (was fixed at 25)
+    minimum_number_of_warmup_days=1,             # default 1
+    loads_convergence_tolerance_value=0.04,      # default 0.04, range (0, 0.5]
+    temperature_convergence_tolerance_value=0.4, # default 0.4 °C, range (0, 0.5]
+)
+```
+
+Warm-up stops as soon as every zone converges, so a higher maximum leaves results of
+runs that already converged unchanged; it only lets slower cases, such as high heating
+setpoints, finish. A zone that still has not converged fails the run with
+`WARMUP_CONVERGENCE_FAILURE`, separate from other numerical failures, so it can be rerun
+with a higher limit. These settings are part of run identity.
+
 Production uses SQLite `Simple`, with no AllSummary, variable dictionary or automatic
 preview. Surface conduction is validation-only; the ground-transfer scalar is available
 only when complete conduction evidence was explicitly requested. Use explicit viewer
@@ -147,8 +166,9 @@ The core supports Ideal Loads with hourly schedules. Detailed HVAC and fast cont
 need separate validation. The production timestep remains **six per hour**: four
 failed the agreed 0.1°C maximum hourly-average temperature-difference criterion.
 CTF, FullExterior, PolygonClipping/SutherlandHodgman, Periodic/20 days,
-SimpleSkyDiffuseModeling, 1,000,000 figures and minimum/maximum warmup days 1/25 are explicit.
-Convergence tolerances remain 0.04 loads and 0.4°C temperature. Each simulation process
+SimpleSkyDiffuseModeling and 1,000,000 figures are explicit. Minimum/maximum warm-up days
+default to 1/50 and convergence tolerances to 0.04 loads and 0.4°C temperature; all four
+are `CompilerSettings` fields. Each simulation process
 uses one OpenMP thread. Clipping capacity failures remain strict by default. The explicit runner option
 `recover_context_shadows=True` enables the separately audited
 [context shadow recovery](shadow-recovery.md) policy.

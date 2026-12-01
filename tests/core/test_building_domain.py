@@ -451,6 +451,7 @@ def test_rc_overhang_readiness_defaults_to_installed_adapter_capability(
 
 @pytest.mark.parametrize("detail", ["reveal", "balcony", "override_reveal"])
 def test_rc_overhang_capability_does_not_admit_reveals_or_balconies(detail):
+    """Overhang support alone leaves reveals and balconies to their own capability."""
     from epsm_core import FacadeOverride, OverhangSpec
 
     building = Building(preset="illustrative-reference")
@@ -467,8 +468,43 @@ def test_rc_overhang_capability_does_not_admit_reveals_or_balconies(detail):
         facade = facade.updated(overrides=(FacadeOverride(
             facade_id=selected.facade_id, reveal_depth_m=0.2),))
     building.facade = facade
-    report = building.readiness(engine="epsm_rc", rc_overhang_shading=True)
+    report = building.readiness(engine="epsm_rc", rc_overhang_shading=True,
+                                rc_facade_detail_shading=False)
     assert "epsm_rc does not model explicit facade shading geometry" in report.unsupported
+    assert building.readiness(engine="epsm_rc", rc_overhang_shading=True,
+                              rc_facade_detail_shading=True).ready
+    assert not building.readiness(engine="epsm_rc", rc_overhang_shading=False,
+                                  rc_facade_detail_shading=True).ready
+
+
+@pytest.mark.parametrize("release,accepted", [
+    ("0.12.3", False), ("0.13.0", True), ("0.13.0+local", True), ("1.0.0", True),
+    ("0.13.0rc1", False), ("unknown", False), (None, False),
+])
+def test_rc_reveal_and_balcony_readiness_defaults_to_installed_adapter(
+        monkeypatch, release, accepted):
+    import importlib.metadata
+
+    from epsm_core.specs import BalconySpec
+
+    building = Building(preset="illustrative-reference")
+    selected = wall(building)
+    building.facade = building.facade.updated(balconies=(
+        BalconySpec(facade_id=selected.facade_id, width_m=2, depth_m=1,
+                    side_screen_height_m=1.1),))
+
+    def installed(name):
+        assert name == "epsm_rc"
+        if release is None:
+            raise importlib.metadata.PackageNotFoundError(name)
+        return release
+
+    monkeypatch.setattr(importlib.metadata, "version", installed)
+    assert building.readiness(engine="epsm_rc").ready is accepted
+    assert building.readiness(engine="epsm_rc", rc_facade_detail_shading=True).ready
+    assert not building.readiness(engine="epsm_rc", rc_facade_detail_shading=False).ready
+    # EnergyPlus models balconies as shade surfaces whatever RC supports.
+    assert building.readiness(engine="energyplus").ready
 
 
 def test_thermal_bridge_preserves_zero_window_overrides(synthetic_weather):

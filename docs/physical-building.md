@@ -500,7 +500,15 @@ buffer reduction, schedules and shading assumptions before calculation.
 `readiness(engine="epsm_rc")` accepts cold attics and conditioned basements, which
 RC 0.12 models as zones of one network under its default ISO 52016-1 model, and
 rejects unconditioned basements and attached unconditioned parts, which RC does
-not model.
+not model. Explicit facade shading geometry is accepted for RC only when the RC
+adapter models it: overhangs need `rc_overhang_shading`, and reveals and
+balconies (including balcony screens used as side fins) need
+`rc_facade_detail_shading`. Each keyword defaults to `None`, which detects the
+installed RC: a stable release >=0.12.1 declares overhangs and >=0.13.0 declares
+reveals and balconies. Pass `True` for an adapter that implements them, or
+`False` to keep the rejection. Missing, older or unrecognized RC releases report
+"epsm_rc does not model explicit facade shading geometry". These keywords do not
+affect EnergyPlus readiness.
 Layered window recipes remain available for material inventory; the current
 thermal bridge requires whole-window U-value, SHGC and visible transmittance
 through `WindowElement`, and readiness reports layered windows as unsupported.

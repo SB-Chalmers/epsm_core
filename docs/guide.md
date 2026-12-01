@@ -6,10 +6,17 @@ Core exports portable polygon scenes for the independent `epsm_viewer` package. 
 
 `output_capabilities(building, weather=weather, settings=settings)` reports available
 normalized names, resolutions, scopes and units without starting EnergyPlus.
+Each output also carries a plain-English `label` and one-sentence `description`
+(`output_label(name)` returns them), so interfaces never write their own.
 Conditional delivery/PV fields and unverified additional native requests remain
-explicit. See [release notes](../RELEASE_NOTES.md).
+explicit. `derived_outputs` lists products computed after a run, currently
+`delivered_energy` from `epsm_core.delivered_energy`, with the delivery it needs.
+Each Core release attaches `output-capabilities-energyplus.json`, the
+building-independent catalogue with `core_version`, for interfaces without Python;
+`epsm-core output-capabilities DIR` writes the same file. See
+[release notes](../RELEASE_NOTES.md).
 
-A pre-1.0 building-energy modelling library for automated urban building energy modelling. The package version is **0.10.2**; content hashes distinguish simulation inputs and implementations.
+A pre-1.0 building-energy modelling library for automated urban building energy modelling. The package version is **0.10.3**; content hashes distinguish simulation inputs and implementations.
 
 ## Physical Building authoring
 

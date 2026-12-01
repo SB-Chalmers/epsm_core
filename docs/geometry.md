@@ -38,7 +38,21 @@ For typical plan shapes, `Footprint` has constructors that build and validate th
 | `h_shape(length_m, width_m, wing_width_m, bridge_depth_m)` | Full-width wings at both X ends, bridge centred in Y |
 | `courtyard(length_m, width_m, courtyard_length_m, courtyard_width_m)` | Rectangle with one centred rectangular hole |
 
-`t_shape`, `h_shape` and `courtyard` raise `ValueError` naming the dimension at fault when a value is not a finite positive number or the inner section does not fit strictly inside the outer rectangle. Rotate the scene with `orientation_deg`; for other outlines, pass rings to `Footprint(exterior=..., holes=...)`.
+Every constructor except `rectangle` raises `ValueError` naming the dimension at fault when a value is not a finite positive number or the inner section does not fit strictly inside the outer rectangle.
+
+They also take a keyword `min_section_m` (default 1.0 m). Every built section, cut, notch and courtyard opening must be at least that wide, so a footprint cannot have sliver wings or walls that later produce tiny facets and degenerate zones:
+
+| Constructor | Sections checked |
+| --- | --- |
+| `l_shape` | the cut (`cut_length_m`, `cut_width_m`) and both wings (`length_m − cut_length_m`, `width_m − cut_width_m`) |
+| `u_shape` | the notch (`notch_length_m`, `notch_depth_m`), each side wing (`(length_m − notch_length_m) / 2`) and the base (`width_m − notch_depth_m`) |
+| `t_shape` | `stem_width_m`, `crossbar_depth_m`, the stem length (`width_m − crossbar_depth_m`) and each overhang (`(length_m − stem_width_m) / 2`) |
+| `h_shape` | `wing_width_m`, `bridge_depth_m`, the bridge span (`length_m − 2·wing_width_m`) and each recess (`(width_m − bridge_depth_m) / 2`) |
+| `courtyard` | the courtyard (`courtyard_length_m`, `courtyard_width_m`) and the walls around it (`(length_m − courtyard_length_m) / 2`, `(width_m − courtyard_width_m) / 2`) |
+
+A section exactly at the limit passes. The error names the section, its value and the limit, for example `U shape side wing ((length_m - notch_length_m) / 2) is 0.001 m, thinner than min_section_m (1 m)`. Pass a smaller value to allow thinner sections, or `min_section_m=0` to require only that each section is positive.
+
+Rotate the scene with `orientation_deg`; for other outlines, pass rings to `Footprint(exterior=..., holes=...)`. Those are not checked for section thickness.
 
 `geometry.facades()` returns original facade IDs, endpoints, lengths, outward azimuths and storeys. IDs follow canonical part/ring/edge identities. Use those IDs in `FacadeOverride` and `BalconySpec`; unknown IDs or storeys are rejected. The catalog describes original part boundaries; shared/party surfaces receive no external windows.
 
@@ -240,6 +254,31 @@ to apply these source changes. Local replay scripts, original-case comparisons,
 engine artifacts and `fixed-v3-results.json` are retained in the workflow repository
 under `output/national-mf-se02-random-baseline-2026-10-05-v2-roof-weather/geometry-review`.
 
+
+### Closure at the engine tolerance
+
+Core's exact directed-edge check proves every zone closed, but EnergyPlus decides
+closure with looser rules. In `isEnclosedVolume` two points are the same vertex when
+**each** coordinate differs by less than 1 cm, so an edge up to about 14 mm long in plan
+collapses to a point even though it passes the 1 cm Euclidean edge-length check. The
+faces around it then share edges three or four times and EnergyPlus reports
+`CalculateZoneVolume: N zones are not fully enclosed`, often followed by
+`Entered Zone Volumes differ from calculated zone volume`.
+
+The compiler therefore replays the pinned 24.2 test on the emitted model
+(`surface_checks.validate_engine_enclosure`): unique vertices at the per-axis 1 cm
+tolerance, edge counts, insertion of collinear points within 1 cm, and the engine's
+rule of reporting only edges that stay open after insertion. A zone that fails raises
+`GEOMETRY_INVARIANT_FAILURE` before simulation, naming the zone, the surface, the edge
+end points and how many faces use it. Context shading shells are not thermal zones, so
+the replay is not applied to them. The validation report records
+`engine_enclosure.method = "energyplus-24.2-isEnclosedVolume-replay-1"`.
+
+The anonymised case `tests/core/fixtures/failures/open-zone.json.gz` (#93) has a
+12.8 mm footprint edge whose plan offsets are 9.9 mm and 8.1 mm. EnergyPlus merges its
+end points and reported two open zones; the replay reports the same two zones. Core
+does not move the footprint to repair this. A footprint-preparation change that
+removes such edges would need its own assessment against party-wall contacts.
 
 ### Bounded preparation of small context caps
 

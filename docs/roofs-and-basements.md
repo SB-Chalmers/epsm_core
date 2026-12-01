@@ -16,6 +16,31 @@ roof generator retains projected coverage, courtyard holes, actual sloped area,
 attic volume, closed shells and strict generated-edge checks. It never replaces
 failed pitched geometry with a flat roof.
 
+### Sliver attic walls
+
+A short footprint edge, or an eave where the roof plane is only a centimetre or two
+above the attic floor, can close the attic with a wall facet that passes the
+generated-edge checks but has almost no area. EnergyPlus 24.2 warns `Very small
+surface area` below 0.001 m², and acceptance rejects the run. Core therefore keeps
+every generated attic wall at `MIN_ATTIC_WALL_AREA_M2` (0.002 m²) or more:
+
+- It raises each roof node on a smaller wall to `0.002 m² / edge length` above the
+  attic floor (at least `MIN_GENERATED_EDGE_M`). Plan coordinates, projected roof
+  coverage, pitch and ridge choice do not change. Roof triangles stay planar and every
+  wall is rebuilt from the same nodes, so the shell stays closed.
+- It never lowers the eave instead, because that can leave a small roof triangle lying
+  on the attic floor.
+- A lift is at most `MAX_SLIVER_EAVE_LIFT_M` (0.1 m), which covers footprint edges down
+  to 2 cm. A wall on a shorter edge is left as it is when EnergyPlus accepts its
+  area, and otherwise raises a `ValueError` that points to
+  `epsm_core.prepare_geometry`.
+- Each lift is recorded in the graph approximations as `sliver_attic_wall_removal`,
+  with the number of nodes and the largest lift.
+
+On the anonymised failing case in `tests/core/fixtures/failures/sliver-attic-wall.json.gz`
+two nodes rise by at most 2.4 cm, attic volume grows by 0.23 % and sloped roof area
+changes by −0.01 %.
+
 ```python
 from epsm_core import Building, Footprint, GeometrySpec, RoofSpec
 from epsm_core.specs import UnconditionedExchangeSpec
