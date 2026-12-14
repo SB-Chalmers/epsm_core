@@ -425,6 +425,28 @@ path are rejected before application; recorded incompatibilities survive reload.
 Direct authoring assignments describe state; use renovation operations when a
 physical intervention must appear in lifecycle flows.
 
+### Quantities still in place (end of life)
+
+`building.end_of_life_quantities()` returns an `EndOfLifeInventory`: every
+occurrence installed now, each as an `InPlaceQuantity` with its `quantity` and the
+stage, measure and (for dated steps) year that installed it (`None` for the baseline
+building). Pass
+`after_stage=<order>` for the state right after an earlier stage. Material a stage
+removed is not in place afterwards; it is in that stage's `material_flows.removed`, so
+removals plus this call count every occurrence exactly once. Use `by_material()`,
+`by_stage()`, `total_mass_kg`, `complete` and `to_dict()`. `complete` is False when a
+material or window has no mass; equipment and installations count as quantified by
+their own basis (count, length, area or capacity). Core gives quantities only: the
+end-of-life modules and factors belong to the LCA.
+
+```python
+from epsm_core import Building
+
+building = Building(preset="illustrative-reference")
+in_place = building.end_of_life_quantities()
+print(in_place.by_stage()[None]["mass_kg"], in_place.complete)
+```
+
 ## Snapshots, lineage and execution
 
 `snapshot()` stores canonical immutable JSON, including the explicitly selected

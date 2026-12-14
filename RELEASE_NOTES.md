@@ -22,6 +22,10 @@
   with the storeys below using the actual shell volume. Conditioned floor area and volume
   include it. Cold attics give the same epJSON as before. epsm_rc does not model it yet.
   See [conditioned attics](docs/roofs-and-basements.md#conditioned-attics). (#130)
+- **Quantities still in place.** `Building.end_of_life_quantities()` lists every
+  occurrence still installed, with the stage and measure that installed it, for
+  end-of-life accounting (`after_stage=` for an earlier state). Removed material stays
+  in each stage's `material_flows.removed` (#132).
 - **Measured windows.** `FacadeSpec.measured_windows` takes `MeasuredWindow` polygons in
   facade coordinates (distance along the facade, height above the storey floor) and uses
   them instead of the generated layout on their facade storey. Non-rectangular windows
