@@ -17,7 +17,6 @@ jobs:
     timeout-minutes: 15
     steps:
     - uses: actions/checkout@v4
-    - uses: SB-Chalmers/epsm/.github/actions/agent-artefact-check@dev
     - uses: actions/setup-python@v5
       with:
         python-version: '3.13'
@@ -49,3 +48,7 @@ jobs:
       run: |
         python -m pytest -q -m "not energyplus"
         python -m build --wheel
+  artefacts:
+    uses: SB-Chalmers/epsm_development/.github/workflows/artefact-check.yml@dev
+    with:
+      handbook-ref: dev
