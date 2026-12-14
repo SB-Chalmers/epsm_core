@@ -9,6 +9,18 @@
   by hour against the previous runner). Reduced engines such as epsm_rc call the same
   function, so PV stays a single SAM PVWatts implementation. (#125)
 
+## Changed
+
+- **EPW files are read by smhi2epw.** `Weather.from_epw`, `climate_from_epw` and
+  `validate_epw_calendar` now use the shared EPSM reader, `smhi2epw.read_epw` and
+  `read_epw_header`, instead of Core's own parser. smhi2epw becomes a dependency (it brings pandas, pvlib and
+  requests). Location, declared year, calendar checks and returned values are unchanged on
+  the 22 EnergyPlus, RC and smhi2epw weather files we compared. Two things differ: error
+  messages now use smhi2epw's wording (for example `EPW column 'dry_bulb' is missing`),
+  and malformed header lines, inconsistent minutes or a dew point above the dry-bulb
+  temperature are now rejected. Needs the smhi2epw release with stream reading
+  (SB-Chalmers/smhi2epw#34); the dependency floor is raised at the release. (#135)
+
 # Core 0.11.0 — fewer rejected runs, new footprints and a release capabilities file (1 December 2026)
 
 0.10.3 was prepared but never released; its changes ship here. Most runs that Core

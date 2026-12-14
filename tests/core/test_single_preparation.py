@@ -182,6 +182,6 @@ def test_epw_calendar_accepts_captured_text_without_reopening_or_closing(monkeyp
     assert validate_epw_calendar(stream, 2023) == expected
     assert not stream.closed
     truncated = StringIO("\n".join(captured.splitlines()[:-1]) + "\n")
-    with pytest.raises(ValueError, match="calendar"):
+    with pytest.raises(ValueError, match="8759 rows"):
         validate_epw_calendar(truncated, 2023)
     assert not truncated.closed
