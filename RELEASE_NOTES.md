@@ -35,6 +35,13 @@
   and reports why in the facade's `opening_suppression_reason`, so one sliver no longer
   rejects the whole building. Larger windows are unchanged. (#147, epsm#63)
 
+## Fixed
+
+- **Measured windows in the physical inventory.** `Building.elements` and `quantities()`
+  now use the measured window area on facade storeys that have measured windows, instead
+  of the generated WWR layout, so wall and glazing quantities match the thermal model.
+  (#152)
+
 # Core 0.11.0 — fewer rejected runs, new footprints and a release capabilities file (1 December 2026)
 
 0.10.3 was prepared but never released; its changes ship here. Most runs that Core
