@@ -2,6 +2,12 @@
 
 ## New
 
+- **Published JSON Schemas.** Each release attaches `building.schema.json`,
+  `simulation-result.schema.json`, `scene.schema.json` and `building-spec.schema.json`
+  (`epsm-core schemas <directory>` writes them). `SimulationResult.to_dict()` and
+  `from_dict()` give results one JSON format, `epsm.simulation_result/1`, for every
+  engine. Tests validate saved buildings and EnergyPlus and RC results against the
+  schemas. See [data formats](docs/schemas.md). (#134)
 - **Construction year.** `Building(construction_year=1965)` records the year the
   building was built, for the age of existing components in LCA. Snapshots that
   carry it use `epsm.building/10`; all other snapshots are unchanged. (#161)

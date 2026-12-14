@@ -1,6 +1,7 @@
-name: Release output capabilities
-# Attaches output-capabilities-<engine>.json to each published Core release, so
-# interfaces without Python (EPSM Studio) read the same names and labels Core uses.
+name: Release output capabilities and schemas
+# Attaches output-capabilities-<engine>.json and the JSON Schemas for saved buildings,
+# results and scenes to each published Core release, so interfaces without Python
+# (EPSM Studio, Workflows) read the same names, labels and formats Core uses.
 'on':
   release:
     types:
@@ -53,6 +54,19 @@ jobs:
             assert data['core_version'] == tag, (path.name, data['core_version'], tag)
             assert all(row['label'] and row['description'] for row in data['outputs'])
             print(path.name, len(data['outputs']), 'outputs')
+        PYTHON
+    - name: Write and check the JSON Schemas
+      run: |
+        epsm-core --log-level OFF schemas release-assets
+        python - <<'PYTHON'
+        import json
+        from pathlib import Path
+        from jsonschema import Draft202012Validator
+        files = sorted(Path('release-assets').glob('*.schema.json'))
+        assert len(files) == 4, files
+        for path in files:
+            Draft202012Validator.check_schema(json.loads(path.read_text()))
+            print(path.name)
         PYTHON
     - name: Attach to the release
       env:

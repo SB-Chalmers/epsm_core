@@ -94,6 +94,93 @@ class SimulationResult:
     artifacts: dict[str, str]
     time_axis: np.ndarray | None = None
 
+    def to_dict(self):
+        """Return JSON-ready data in the ``epsm.simulation_result/1`` format.
+
+        Returns
+        -------
+        dict
+            Plain lists, numbers and strings, described by
+            ``epsm_core.schemas.simulation_result_schema()``. Values that are not
+            finite become None; NumPy types, tuples and paths in diagnostics become
+            JSON numbers, lists and strings.
+
+        Examples
+        --------
+        >>> SimulationResult("example", {"a": 1.0}, {}, {}, {}, {}).to_dict()["run_id"]
+        'example'
+        """
+        from .schemas import SIMULATION_RESULT_SCHEMA
+
+        axis = None if self.time_axis is None else [
+            str(value) for value in np.asarray(self.time_axis, dtype="datetime64[h]")]
+        return {
+            "schema": SIMULATION_RESULT_SCHEMA,
+            "run_id": str(self.run_id),
+            "scalars": {str(k): _json_value(v) for k, v in self.scalars.items()},
+            "hourly": {str(k): [_json_value(v) for v in np.asarray(values).tolist()]
+                       for k, values in self.hourly.items()},
+            "units": {str(k): str(v) for k, v in self.units.items()},
+            "diagnostics": _json_value(self.diagnostics),
+            "artifacts": {str(k): str(v) for k, v in self.artifacts.items()},
+            "time_axis": axis,
+        }
+
+    @classmethod
+    def from_dict(cls, data):
+        """Rebuild a result from ``to_dict()`` data.
+
+        Parameters
+        ----------
+        data : dict
+            Data in the ``epsm.simulation_result/1`` format.
+
+        Returns
+        -------
+        SimulationResult
+            Hourly series as float arrays (None becomes NaN) and the time axis as
+            ``datetime64[h]``.
+
+        Raises
+        ------
+        ValueError
+            The data is in another format.
+        """
+        from .schemas import SIMULATION_RESULT_SCHEMA
+
+        if data.get("schema") != SIMULATION_RESULT_SCHEMA:
+            raise ValueError(f"Expected {SIMULATION_RESULT_SCHEMA} result data")
+        axis = data.get("time_axis")
+        return cls(
+            data["run_id"],
+            {k: float("nan") if v is None else v for k, v in data["scalars"].items()},
+            {k: np.array([np.nan if v is None else v for v in values], dtype=float)
+             for k, values in data["hourly"].items()},
+            dict(data["units"]), dict(data["diagnostics"]), dict(data["artifacts"]),
+            None if axis is None else np.array(axis, dtype="datetime64[h]"),
+        )
+
+
+def _json_value(value):
+    """Convert diagnostics and numbers to plain JSON values."""
+    if isinstance(value, dict):
+        return {str(k): _json_value(v) for k, v in value.items()}
+    if isinstance(value, (list, tuple, set, frozenset)):
+        return [_json_value(v) for v in value]
+    if isinstance(value, np.ndarray):
+        return [_json_value(v) for v in value.tolist()]
+    if isinstance(value, (bool, np.bool_)):
+        return bool(value)
+    if isinstance(value, (int, np.integer)):
+        return int(value)
+    if isinstance(value, (float, np.floating)):
+        return float(value) if np.isfinite(value) else None
+    if value is None or isinstance(value, str):
+        return value
+    if isinstance(value, np.datetime64):
+        return str(value)
+    return str(value)
+
 
 @logged_operation("simulation.results.read")
 def read_results(sql_path, spec, report, diagnostics):
