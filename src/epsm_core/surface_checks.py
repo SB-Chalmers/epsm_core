@@ -50,6 +50,10 @@ MIN_EDGE_M = 0.010001
 # Geometry generators use a slightly larger margin so coordinate serialization cannot
 # move a valid edge back onto the engine boundary.
 MIN_GENERATED_EDGE_M = 0.01001
+# Pinned 24.2 GetSurfaceData warns "Very small surface area" for 1e-6 <= area < 0.001 m2,
+# and Core treats that warning as invalid geometry. Generated windows stay 10 % above it.
+ENGINE_SMALL_SURFACE_AREA_M2 = 0.001
+MIN_GENERATED_AREA_M2 = 0.0011
 
 
 def vertices(obj):

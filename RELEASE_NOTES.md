@@ -9,6 +9,14 @@
   by hour against the previous runner). Reduced engines such as epsm_rc call the same
   function, so PV stays a single SAM PVWatts implementation. (#125)
 
+## Fixed
+
+- **Tiny window panes.** A window piece whose edges pass the 0.01001 m limit can still be
+  smaller than 0.001 m², where EnergyPlus 24.2 warns "Very small surface area" and Core
+  rejects the run as invalid geometry. Window placement now omits panes below 0.0011 m²
+  and reports why in the facade's `opening_suppression_reason`, so one sliver no longer
+  rejects the whole building. Larger windows are unchanged. (#147, epsm#63)
+
 # Core 0.11.0 — fewer rejected runs, new footprints and a release capabilities file (1 December 2026)
 
 0.10.3 was prepared but never released; its changes ship here. Most runs that Core

@@ -9,8 +9,9 @@
 # Research Area of Sustainable Built Environments
 # Chalmers University of Technology, Gothenburg
 # Date created: 2026-09-06 (documentation-header creation; not original file creation)
-# Date modified: 2026-09-13
+# Date modified: 2026-12-14
 # Changelog:
+#   2026-12-14 - Omit window panes below EnergyPlus's small-surface area and report why.
 #   2026-09-13 - Omit scaled windows that are too small for EnergyPlus and report why.
 #   2026-09-11 - Generate facade openings and shading with shared graph vertices.
 #   2026-09-06 - Document facades interfaces, examples, constraints and processing rationale.
@@ -43,7 +44,7 @@ import numpy as np
 from shapely import unary_union
 from shapely.geometry import Polygon, box
 
-from .surface_checks import MIN_GENERATED_EDGE_M
+from .surface_checks import MIN_GENERATED_AREA_M2, MIN_GENERATED_EDGE_M
 
 
 @dataclass(frozen=True)
@@ -531,6 +532,14 @@ def resolve_openings(spec, graph):
                         suppression_reason = (
                             "Clipped opening fragment omitted because an edge is below "
                             f"Core's {MIN_GENERATED_EDGE_M:g} m safety limit for EnergyPlus."
+                        )
+                        continue
+                    # Both edges can pass the length limit while the pane is still below
+                    # EnergyPlus's small-surface warning, which would reject the building.
+                    if piece.area < MIN_GENERATED_AREA_M2:
+                        suppression_reason = (
+                            f"Opening of {piece.area:.2e} m2 omitted because it is below Core's "
+                            f"{MIN_GENERATED_AREA_M2:g} m2 safety limit for EnergyPlus."
                         )
                         continue
                     name = logical + "_" + face.name
