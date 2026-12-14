@@ -67,7 +67,7 @@ them.
 A building that is ready for EnergyPlus should be ready for every other engine.
 `epsm_core.parity.readiness_gaps(reference, other)` checks this on
 `parity_buildings()`, a set of buildings that each add one feature engines differ
-on: context and facade shading, measured windows, basements, cold attics, zoning,
+on: context and facade shading, measured windows, basements, cold and conditioned attics, zoning,
 detached unconditioned parts, separately operated zones, FVP and PV. Each gap is
 returned together with the documented exception that explains it, if there is one.
 Core's tests run the check against Core's own record of RC's limits. epsm_rc's
@@ -84,11 +84,10 @@ These are the cases RC refuses while EnergyPlus accepts them
 | 5R1C with an unconditioned basement, separately operated zones or an unconditioned part | Permanent | The legacy 5R1C model has one zone. The default ISO 52016-1 network runs these buildings |
 | Unconditioned basement with faces to outdoor air | Planned | RC's basement zone has ground and house boundaries only |
 | ISO 13370 periodic ground method with a basement under several parts | Permanent (epsm_rc#104) | The default conductance multiplier runs these buildings |
-| Cold attic without declared attic outdoor exchange | Planned | RC needs `unconditioned_exchange` for the attic; EnergyPlus uses its own default infiltration |
-| Measured windows | Planned (epsm_rc#142) | RC places generated windows only |
+| Conditioned attics | Planned (epsm_rc#154) | In progress in RC; Core keeps its message until the release |
 | Context shading | Needs epsm_rc 0.8.3 | Reported by Core only when no such release is installed |
 | Overhangs, reveals and balconies | Needs epsm_rc 0.12.1 / 0.13.0 | Reported by Core only when no such release is installed |
-| Detached unconditioned parts, unconditioned basements | Needs epsm_rc 0.14.0 | Run on RC dev; Core keeps its message until that release |
+| Detached unconditioned parts, unconditioned basements, measured windows | Needs epsm_rc 0.14.0 | Run on RC dev; Core keeps its message until that release |
 
 Apartment zoning and attached unconditioned parts are refused by Core for both
 engines, so they are not exceptions. Detailed HVAC is Phase 2 for both.

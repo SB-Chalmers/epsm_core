@@ -10,7 +10,8 @@
   of buildings that each add one feature (`parity_buildings()`). Each gap names the
   documented exception that explains it (`READINESS_EXCEPTIONS`). The check runs in
   Core CI against Core's record of RC's limits, and fails on any undocumented gap. It
-  found one new case: RC needs a cold attic's outdoor exchange declared. See
+  found one new case, cold attics without a declared outdoor exchange, which RC now
+  runs. See
   [readiness parity](docs/engines.md#readiness-parity). (#127)
 - **One engine interface.** `epsm_core.engine("energyplus" | "rc", **options)` returns
   an engine with `name`, `assumptions`, `check(building, weather=None)` and
