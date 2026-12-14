@@ -587,7 +587,7 @@ class BuildingSnapshot:
         if data.get("schema") not in {
                 "epsm.building/1", "epsm.building/2", "epsm.building/3", "epsm.building/4",
                 "epsm.building/5", "epsm.building/6", "epsm.building/7", "epsm.building/8",
-                "epsm.building/9"}:
+                "epsm.building/9", "epsm.building/10"}:
             raise ValueError("Unsupported Building snapshot schema")
         return cls(_json(data))
 
@@ -744,6 +744,9 @@ class Building:
     retains sourced attic/basement outdoor-air scenarios; an empty tuple does
     not infer ventilation. Both fields are detached on assignment and retained
     in schema-8 snapshots, independent of physical element ownership.
+    ``construction_year`` is the optional calendar year the building was built,
+    such as 1965. It does not change any simulation; assessments use it for the
+    age of existing components. It is kept in schema-10 snapshots.
     """
 
     def __init__(self, *, preset=None, identifier="building",
@@ -752,7 +755,8 @@ class Building:
                  context=None, provenance=None, foundation=None,
                  ground_temperature=None, thermal_bridge_uplift_fraction=None,
                  thermal_bridge_delta_u_w_m2k=None, load_reference_area_m2=None,
-                 load_reference_area_policy: Literal["conditioned_floor_area"] | None = None):
+                 load_reference_area_policy: Literal["conditioned_floor_area"] | None = None,
+                 construction_year=None):
         if load_reference_area_m2 is not None and load_reference_area_policy is not None:
             raise ValueError("Choose either load_reference_area_m2 or load_reference_area_policy")
         self._elements = ()
@@ -828,6 +832,7 @@ class Building:
         self.thermal_bridge_delta_u_w_m2k = thermal_bridge_delta_u_w_m2k
         self.load_reference_area_m2 = load_reference_area_m2
         self.load_reference_area_policy = load_reference_area_policy
+        self.construction_year = construction_year
         self.context = context if context is not None else ContextSpec()
         records = list(ProvenanceSpec.model_validate(provenance or {}).records)
         if preset is not None:
@@ -892,6 +897,9 @@ class Building:
                     object.__setattr__(self, "provenance", ProvenanceSpec(records=tuple(
                         r for r in self.provenance.records
                         if r.field_path != "load_reference_area_policy")))
+        elif name == "construction_year" and value is not None:
+            if isinstance(value, bool) or not isinstance(value, int):
+                raise ValueError("construction_year must be a whole calendar year, such as 1965")
         elif name == "load_reference_area_policy" and value is not None:
             value = TypeAdapter(Literal["conditioned_floor_area"]).validate_python(value)
             if getattr(self, "load_reference_area_m2", None) is not None:
@@ -1541,6 +1549,10 @@ class Building:
             # Schema 9 only adds installations; schema-8 snapshots keep their hashes.
             data["schema"] = "epsm.building/9"
             data["installations"] = [item.to_dict() for item in self.installations]
+        if self.construction_year is not None:
+            # Schema 10 only adds the construction year; earlier snapshots keep their hashes.
+            data["schema"] = "epsm.building/10"
+            data["construction_year"] = self.construction_year
         return data
 
     def snapshot(self):
@@ -1572,6 +1584,7 @@ class Building:
         result.thermal_bridge_delta_u_w_m2k = data.get("thermal_bridge_delta_u_w_m2k")
         result.load_reference_area_m2 = data.get("load_reference_area_m2")
         result.load_reference_area_policy = data.get("load_reference_area_policy")
+        result.construction_year = data.get("construction_year")
         result.context = data.get("context", {})
         # These objects were just decoded and validated into this new Building.
         # The public setter's defensive serialize/copy pass would decode them
