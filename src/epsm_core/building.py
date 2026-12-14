@@ -1511,6 +1511,55 @@ class Building:
         return material_inventory(self.elements, self.hvac.equipment if self.hvac else (),
                                   self.installations)
 
+    def end_of_life_quantities(self, *, after_stage=None):
+        """Return every material occurrence still in place, for end-of-life accounting.
+
+        Parameters
+        ----------
+        after_stage : int, optional
+            Order of a renovation stage: report what is in place right after it.
+            Default: the building as it is now, after all its stages.
+
+        Returns
+        -------
+        EndOfLifeInventory
+            One row per installed occurrence (``InPlaceQuantity``) with its quantity
+            and the stage and measure that installed it (None for the baseline).
+
+        Raises
+        ------
+        ValueError
+            ``after_stage`` names no stage, or the building is not complete enough for
+            quantities (see ``readiness("quantities")``).
+
+        Notes
+        -----
+        Material removed by a stage is not in place afterwards; it is in that stage's
+        ``material_flows.removed``, so removals and this call together cover every
+        occurrence exactly once. Core gives quantities only; end-of-life modules and
+        factors (C1-C4) belong to the LCA. No files or services are read.
+
+        Examples
+        --------
+        Example::
+
+            from epsm_core import Building
+
+            building = Building(preset="illustrative-reference")
+            in_place = building.end_of_life_quantities()
+            assert len(in_place) == len(building.quantities())
+            assert set(in_place.by_stage()) == {None}
+        """
+        from .inventory import end_of_life_inventory
+
+        if after_stage is None:
+            return end_of_life_inventory(self.quantities(), self.stages)
+        stage = next((s for s in self.stages if s.order == after_stage), None)
+        if stage is None:
+            raise ValueError(f"No renovation stage with order {after_stage!r}")
+        earlier = [s for s in self.stages if s.order <= after_stage]
+        return end_of_life_inventory(stage.after.quantities(), earlier)
+
     def _snapshot_data(self):
         data = {
             "schema": "epsm.building/8", "identifier": self.identifier, "preset": self.preset,

@@ -64,7 +64,13 @@ from .district import DistrictPlan
 from .engines import EnergyPlusEngine, Engine, available_engines, engine
 from .gains import InternalGainSeries, resolve_internal_gains
 from .generic_programme import GenericOtherProgramme
-from .inventory import MaterialFlows, MaterialInventory, MaterialQuantity
+from .inventory import (
+    EndOfLifeInventory,
+    InPlaceQuantity,
+    MaterialFlows,
+    MaterialInventory,
+    MaterialQuantity,
+)
 from .preflight import preflight_energyplus
 from .preparation import GeometryPolicy, GeometryPreparationResult, prepare_geometry
 from .profile_resolution import ResolvedOperatingProfile, resolve_operating_profile
@@ -141,6 +147,7 @@ __all__ = [
     "natural_exchange_for_total", "with_self_draught_total",
     "ResolvedBuildingInput",
     "resolve_building", "RenovationStage", "MaterialFlows", "MaterialInventory", "MaterialQuantity",
+    "EndOfLifeInventory", "InPlaceQuantity",
     "Weather",
     "Equipment",
     "run_building", "thermal_construction", "preflight_energyplus",
