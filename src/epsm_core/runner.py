@@ -50,7 +50,7 @@ from epsm_core._logging import bind_context, context_logger, current_context
 from epsm_core._logging import operation as logged_operation
 
 from .compiler import EnergyPlusCompiler
-from .delivery import fvp_delivery
+from .delivery import apply_delivery
 from .diagnostics import WHOLE_BUILDING_AREA_RULE, compiler_warning_conditions, error_diagnostics
 from .failures import (
     ENERGYPLUS_NUMERICAL_FAILURE,
@@ -59,9 +59,8 @@ from .failures import (
     engine_failure_code,
     signal_name,
 )
-from .heating_delivery import heating_delivery
-from .pv import run_pvwatts
 from .results import read_results
+from .specs import AirflowSpec
 from .warning_review import approve_validated_psychrometrics, psychrometric_review_pending
 
 
@@ -458,34 +457,38 @@ class EnergyPlusRunner:
         try:
             # 6. Account for heat-pump delivery and optional PV only after thermal-demand
             # validation.
-            if spec.delivery.fvp:
-                temps, weights = [], []
-                for zone, data in report.data["zones"].items():
-                    if data["conditioned"]:
+            # Fan electricity needs each zone's airflow; FVP needs its exhaust temperature.
+            fans = bool(spec.delivery.heating) and (
+                spec.delivery.heating.specific_fan_power_w_per_l_s is not None
+            )
+            temps, weights, airflows = [], [], []
+            for zone, data in report.data["zones"].items():
+                if data["conditioned"]:
+                    if spec.delivery.fvp:
                         temps.append(output.hourly[f"Zone Mean Air Temperature::{zone.upper()}"])
                         weights.append(data["floor_area_m2"])
-                extra = fvp_delivery(
-                    spec,
-                    output.hourly["space_heating_demand_kwh"],
-                    output.hourly["dhw_load_kwh"],
-                    np.average(temps, axis=0, weights=weights),
-                )
-                output.hourly.update(extra)
-                output.units.update({key: "kWh" for key in extra})
-                output.scalars.update({key: float(value.sum()) for key, value in extra.items()})
+                    if fans:
+                        airflows.append(
+                            (
+                                data["load_reference_area_m2"],
+                                AirflowSpec.model_validate(data["airflow_input"]),
+                            )
+                        )
+            extra = apply_delivery(
+                spec,
+                space_heating_kwh=output.hourly["space_heating_demand_kwh"],
+                dhw_kwh=output.hourly["dhw_load_kwh"] if spec.delivery.fvp else None,
+                exhaust_temperature_c=(
+                    np.average(temps, axis=0, weights=weights) if spec.delivery.fvp else None
+                ),
+                reference_area_m2=report.data.get("load_reference_area_m2"),
+                airflows=airflows,
+            )
+            output.hourly.update(extra)
+            output.units.update({key: "kWh" for key in extra})
+            output.scalars.update({key: float(value.sum()) for key, value in extra.items()})
             if spec.delivery.heating:
-                extra = heating_delivery(spec, output.hourly["space_heating_demand_kwh"], report)
-                output.hourly.update(extra)
-                output.units.update({key: "kWh" for key in extra})
-                output.scalars.update({key: float(value.sum()) for key, value in extra.items()})
                 diagnostics["heating_delivery"] = spec.delivery.heating.model_dump(mode="json")
-            if spec.renewables.pv_systems:
-                generation = np.zeros(spec.climate.hours_in_year)
-                for pv in spec.renewables.pv_systems:
-                    generation += run_pvwatts(pv, spec.climate)["pv_hourly_kwh"]
-                output.hourly["pv_generation_kwh"] = generation
-                output.units["pv_generation_kwh"] = "kWh"
-                output.scalars["pv_generation_kwh"] = float(generation.sum())
         except Exception as error:
             diagnostics.update(
                 accepted=False,

@@ -34,6 +34,8 @@ An explicit `BuildingBuilder(building_use="residential")` selects the bundled Sv
 
 Heating demand is ideal supply-air heating, including outdoor-air treatment. DHW is a prescribed thermal load. Cooling demand is separate. These are thermal demands, not purchased energy. Optional FVP delivery estimates and PVWatts generation have separate outputs and assumptions.
 
+Every engine turns its thermal demand into delivered energy through one function, `apply_delivery`. It takes hourly space-heating and DHW demand, the exhaust-air temperature, the load reference area and each conditioned zone's airflow, and returns FVP, space-heat delivery and PV arrays in kWh. The EnergyPlus runner and epsm_rc both call it, so the heat-pump accounting and the SAM PVWatts generation exist once.
+
 Daily schedules repeat on a validated local-standard-time annual calendar. Runs require complete finite hourly series, accepted engine diagnostics, and annual/hourly energy agreement within 0.1%. Unrecognized warnings and severe/fatal errors prevent acceptance. Narrow structured warning rules retain their explicit conditions and occurrence limits; geometry or convergence errors are not bypassed.
 
 ## Reproducibility
