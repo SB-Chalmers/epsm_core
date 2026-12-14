@@ -11,6 +11,7 @@
 # Date created: 2026-09-06 (documentation-header creation; not original file creation)
 # Date modified: 2026-09-06
 # Changelog:
+#   2026-12-14 - Add measured window polygons on facade/storey walls.
 #   2026-09-06 - Document facade interfaces, examples, constraints and processing rationale.
 
 """Facade input specifications.
@@ -39,8 +40,9 @@ from __future__ import annotations
 from typing import Annotated, Literal
 
 from pydantic import Field, model_validator
+from shapely.geometry import Polygon
 
-from .base import Fraction, Nonnegative, Positive, Spec
+from .base import Fraction, Nonnegative, Point, Positive, Spec
 
 
 class GlazingSpec(Spec):
@@ -455,6 +457,141 @@ class BalconySpec(Spec):
     front_screen_height_m: Nonnegative = 0
 
 
+MEASURED_WINDOW_MIN_EDGE_M = 0.01
+"""Shortest edge a measured window polygon may have, in metres (Core's EnergyPlus limit)."""
+
+
+class MeasuredWindow(Spec):
+    """One measured opening on a facade storey, as a polygon in facade coordinates.
+
+    Attributes
+    ----------
+    facade_id : str
+        Stable physical facade identifier from ``GeometrySpec.facades()``. Required.
+    storey : int
+        Zero-based above-grade storey whose wall holds the window. Required.
+    vertices : tuple[Point, ...]
+        At least three ``(along_m, height_m)`` points: distance along the facade from its
+        start point and height above the storey floor, both in metres. Required.
+    identifier : str or None
+        Optional stable name, unique within the facade, used in model object names.
+        Default: ``None`` (numbered in input order).
+
+    Raises
+    ------
+    pydantic.ValidationError
+        The polygon is self-intersecting, has negative coordinates, repeated points, an
+        edge shorter than 0.01 m, or no area.
+
+    Notes
+    -----
+    Measured windows replace generated ones on their facade storey: once a facade storey
+    has one, its WWR and layout are not used there. Any simple polygon is accepted.
+    EnergyPlus windows have three or four vertices, so other shapes are split into
+    triangles and convex quadrilaterals that share the logical window name; their total
+    area equals the polygon area. A non-rectangular window must lie within one thermal
+    wall; a rectangular one may span thermal splits like a generated window. Every window
+    must keep at least 0.01 m from the edges of the exposed wall.
+
+    Examples
+    --------
+    Example::
+
+        from epsm_core.specs.facade import MeasuredWindow
+
+        arched = MeasuredWindow(
+            facade_id="main.r0.e0", storey=0,
+            vertices=((2, 0.9), (3.2, 0.9), (3.2, 2.0), (2.6, 2.4), (2, 2.0)),
+        )
+        door = MeasuredWindow.rectangle("main.r0.e0", 0, start_m=5, sill_m=0.1,
+                                        width_m=1.0, height_m=2.1)
+        assert door.is_rectangle and not arched.is_rectangle
+    """
+
+    facade_id: str
+    storey: Annotated[int, Field(ge=0)]
+    vertices: Annotated[tuple[Point, ...], Field(min_length=3)]
+    identifier: Annotated[str, Field(pattern=r"^[A-Za-z0-9_-]+$")] | None = None
+
+    @model_validator(mode="after")
+    def valid_polygon(self):
+        """Validate a simple, positive-area polygon in nonnegative facade coordinates.
+
+        Returns
+        -------
+        Self
+            Validated window.
+
+        Raises
+        ------
+        ValueError
+            Negative coordinates, repeated or too-close vertices, self-intersection or zero
+            area.
+        """
+        points = list(self.vertices)
+        if len(points) > 3 and points[0] == points[-1]:
+            points = points[:-1]
+            object.__setattr__(self, "vertices", tuple(points))
+        if any(x < 0 or y < 0 for x, y in points):
+            raise ValueError("Measured window coordinates must be nonnegative (along_m, height_m)")
+        if len(set(points)) != len(points) or len(points) < 3:
+            raise ValueError("Measured window needs at least three distinct vertices")
+        edges = zip(points, points[1:] + points[:1])
+        if any(((a[0] - b[0]) ** 2 + (a[1] - b[1]) ** 2) ** 0.5 < MEASURED_WINDOW_MIN_EDGE_M
+               for a, b in edges):
+            raise ValueError(
+                f"Measured window edges must be at least {MEASURED_WINDOW_MIN_EDGE_M} m long")
+        polygon = Polygon(points)
+        if not polygon.is_valid or polygon.area < MEASURED_WINDOW_MIN_EDGE_M ** 2:
+            raise ValueError("Measured window must be a simple polygon with positive area")
+        return self
+
+    @classmethod
+    def rectangle(cls, facade_id, storey, *, start_m, sill_m, width_m, height_m,
+                  identifier=None):
+        """Construct a rectangular measured window from its position and size.
+
+        Parameters
+        ----------
+        facade_id : str
+            Facade identifier.
+        storey : int
+            Zero-based storey.
+        start_m : float
+            Distance of the left edge from the facade start, in metres.
+        sill_m : float
+            Sill height above the storey floor, in metres.
+        width_m, height_m : float
+            Window width and height in metres.
+        identifier : str, optional
+            Stable window name.
+
+        Returns
+        -------
+        MeasuredWindow
+            Counterclockwise rectangle in facade coordinates.
+        """
+        x0, y0, x1, y1 = start_m, sill_m, start_m + width_m, sill_m + height_m
+        return cls(facade_id=facade_id, storey=storey, identifier=identifier,
+                   vertices=((x0, y0), (x1, y0), (x1, y1), (x0, y1)))
+
+    @property
+    def polygon(self) -> Polygon:
+        """Return the window as a Shapely polygon in facade coordinates."""
+        return Polygon(self.vertices)
+
+    @property
+    def area_m2(self) -> float:
+        """Return the window area in square metres."""
+        return float(self.polygon.area)
+
+    @property
+    def is_rectangle(self) -> bool:
+        """Whether the polygon is an axis-aligned rectangle in facade coordinates."""
+        polygon = self.polygon
+        return abs(polygon.envelope.area - polygon.area) <= 1e-9 * max(1.0, polygon.area)
+
+
 class FacadeOverride(Spec):
     """Optional setting overrides for one facade or facade/storey pair.
 
@@ -537,6 +674,9 @@ class FacadeSpec(Spec):
         Shading-only overhang geometry controls.  Default: ``OverhangSpec()``.
     balconies : tuple[BalconySpec, ...]
         Facade-anchored shading slabs and optional screens.  Default: ``()``.
+    measured_windows : tuple[MeasuredWindow, ...]
+        Measured openings that replace generated windows on their facade storeys.
+        Default: ``()``.
 
     Raises
     ------
@@ -571,6 +711,7 @@ class FacadeSpec(Spec):
     reveal_depth_m: Nonnegative = 0
     overhang: OverhangSpec = OverhangSpec()
     balconies: tuple[BalconySpec, ...] = ()
+    measured_windows: tuple[MeasuredWindow, ...] = ()
 
     @model_validator(mode="after")
     def unique(self):
@@ -703,3 +844,14 @@ def _validate_facade_properties(values):
         ratios.append(float(values["default_wwr"]))
     if any(value >= 0.95 for value in ratios):
         raise ValueError("WWR must be < 0.95 to retain an opaque frame")
+    windows = tuple(MeasuredWindow.model_validate(item)
+                    for item in values.get("measured_windows", ()))
+    names = [(w.facade_id, w.identifier) for w in windows if w.identifier is not None]
+    if len(set(names)) != len(names):
+        raise ValueError("Measured window identifiers must be unique within a facade")
+    for i, a in enumerate(windows):
+        for b in windows[i + 1:]:
+            if ((a.facade_id, a.storey) == (b.facade_id, b.storey)
+                    and a.polygon.intersection(b.polygon).area > 1e-9):
+                raise ValueError(
+                    f"Measured windows overlap on {a.facade_id} storey {a.storey}")

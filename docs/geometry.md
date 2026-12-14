@@ -8,7 +8,7 @@ EPSM creates procedural energy-model geometry from metric footprints, known heig
 | Massing | Nonoverlapping plan-area parts with unequal heights; all parts begin at uniform grade |
 | Storeys | Explicit elevations, or a storey count and height; physical intermediate slabs |
 | Basement | Full-footprint basement, conditioned or unconditioned; explicit boundary constructions |
-| Windows | Scaled openings; repeated openings from WWR or dimensions; facade/storey overrides |
+| Windows | Scaled openings; repeated openings from WWR or dimensions; facade/storey overrides; measured window polygons |
 | Attached shading | Reveal fins, window or continuous overhangs, open balconies and screens |
 | Roof | Flat, mono-pitch, gable and hip; pitched roofs use cold attics |
 | Whole-building zoning | One zone per connected compatible volume |
@@ -19,7 +19,7 @@ EPSM creates procedural energy-model geometry from metric footprints, known heig
 | Synthetic context | Rural, low-rise dense and high-rise dense illustrative scenarios |
 | Inspection | Facade catalog and geometry-only preview, independent of EnergyPlus |
 
-Supplied floorplans, individually positioned windows, BIM import, terrain steps, arbitrary overlapping solids, partial foundations, occupied pitched rooms, intersecting roof unions, dormers, enclosed balconies and vegetation are outside this release. Touching parts with pitched roofs remain unsupported; combine compatible footprints upstream or use separated parts.
+Supplied floorplans, BIM import, terrain steps, arbitrary overlapping solids, partial foundations, occupied pitched rooms, intersecting roof unions, dormers, enclosed balconies and vegetation are outside this release. Touching parts with pitched roofs remain unsupported; combine compatible footprints upstream or use separated parts.
 
 ## Footprints and facade identity
 
@@ -94,6 +94,28 @@ Facade defaults apply first, then facade-wide overrides, then storey-specific ov
 Logical window placement is independent of thermal zoning. A window crossing a thermal boundary is represented by multiple EnergyPlus panes; reports distinguish logical window and pane counts. Reveals and overhangs follow the logical opening, avoiding new shade edges at thermal cuts.
 
 `reveal_depth_m` represents recess shading using outward fins around coplanar glazing. It does not model frame conduction or change the supplied window U-value. Balconies are opaque open shading surfaces; their junction thermal bridges and enclosed volumes are not modelled. Keep `solar_shading_factor=1` unless it represents an additional effect beyond explicit geometry.
+
+### Measured windows
+
+When the openings of a facade storey have been surveyed, give them as `FacadeSpec.measured_windows` instead of a WWR. Each `MeasuredWindow` names its `facade_id` and zero-based `storey`, and gives its outline as `(along_m, height_m)` points: distance along the facade from its start point (as in `geometry.facades()`) and height above that storey's floor.
+
+```python
+from epsm_core import MeasuredWindow
+
+arched = MeasuredWindow(
+    facade_id="main.r0.e0", storey=1, identifier="stair",
+    vertices=((2, 0.9), (3.2, 0.9), (3.2, 2.0), (2.6, 2.4), (2, 2.0)),
+)
+door = MeasuredWindow.rectangle("main.r0.e0", 0, start_m=5, sill_m=0.1, width_m=1.0, height_m=2.1)
+building.facade = building.facade.updated(measured_windows=(arched, door))
+```
+
+- Measured windows replace generated ones on their facade storey. Other storeys and facades keep the WWR layout; set an override with `wwr=0` for a storey with no windows.
+- Any simple polygon works. EnergyPlus windows have three or four vertices, so other shapes are split into triangles and convex quadrilaterals (as honeybee-energy does for apertures with more than four vertices). The panes share one logical window, and their areas add up to the polygon's.
+- A window must lie inside the exposed wall and keep 0.01 m from its edges. A rectangle may cross a thermal split, like a generated window; a non-rectangular window must stay within one thermal wall.
+- Glazing, reveals and overhangs follow the facade and storey settings. Reveals run along every edge of the polygon, and an overhang spans its full width above the highest point.
+- Polygons must not overlap on a storey, and identifiers must be unique within a facade. Unknown facades or storeys, and windows that extend past the facade length or storey height, are rejected when the building is validated.
+- epsm_rc does not read measured windows yet, so `Building.readiness(engine="epsm_rc")` lists them as unsupported.
 
 ![Resolved roof shells and facade details illustrating scaled and repeated openings, reveal fins, overhangs and open balconies.](figures/roof-and-facade.svg)
 

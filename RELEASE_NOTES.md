@@ -2,6 +2,14 @@
 
 ## New
 
+- **Measured windows.** `FacadeSpec.measured_windows` takes `MeasuredWindow` polygons in
+  facade coordinates (distance along the facade, height above the storey floor) and uses
+  them instead of the generated layout on their facade storey. Non-rectangular windows
+  are split into three- and four-vertex EnergyPlus panes with the same total area;
+  reveals and overhangs follow the polygon. `FenestrationSurface:Detailed` now writes the
+  pane's actual vertex count. Buildings without measured windows give the same epJSON.
+  epsm_rc does not read them yet and readiness says so. See
+  [measured windows](docs/geometry.md#measured-windows). (#128)
 - **One delivery and PV step for every engine.** `epsm_core.apply_delivery(spec,
   space_heating_kwh=..., dhw_kwh=..., exhaust_temperature_c=..., reference_area_m2=...,
   airflows=...)` returns the FVP, space-heat delivery and PVWatts hourly arrays in kWh.
