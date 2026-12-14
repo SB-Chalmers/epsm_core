@@ -1,4 +1,4 @@
-"""Weather handoff preserves actual-year calendars and source receipts."""
+"""Weather handover preserves actual-year calendars and source receipts."""
 
 import json
 from datetime import datetime, timedelta

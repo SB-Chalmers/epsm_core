@@ -100,7 +100,7 @@ jobs:
       env:
         EPSM_REQUIRE_ENERGYPLUS: '1'
       run: pytest -o pythonpath= --junitxml=core-results.xml
-    - name: Check installed scene handoff without display dependencies
+    - name: Check installed scene handover without display dependencies
       run: |
         cd "$RUNNER_TEMP"
         python - <<'PYTHON'

@@ -488,7 +488,7 @@ attached conditioned parts. Cold-attic ceilings, sloped roof shells and gable
 walls have separate physical owners and constructions. Basement interfaces stay
 internal and shared basement walls retain one installed owner. See
 [roof and basement inputs](roofs-and-basements.md) for examples and the exact
-construction and control handoff.
+construction and control handover.
 
 Touching pitched parts, pitched-attic party contacts above the eave, attached
 unconditioned parts, generated apartment partitions and outlines changed by

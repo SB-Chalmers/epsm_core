@@ -28,7 +28,7 @@ from .surface_checks import properties, vertices
 
 
 def scene_schema():
-    """Return the JSON Schema for Core's neutral ``epsm.scene/1`` handoff.
+    """Return the JSON Schema for Core's neutral ``epsm.scene/1`` handover.
 
     Returns
     -------

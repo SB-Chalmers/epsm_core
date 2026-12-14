@@ -64,7 +64,7 @@ inputs. They are not a recommendation for Swedish apartment buildings. An empty
 exchange tuple does not assert that the attic is sealed; the authoring state
 records that no exchange was supplied. Core passes a supplied rate, schedule and
 source into the same `BuildingSpec.unconditioned_exchange` used by EnergyPlus and
-the RC handoff. RC may reject missing or unsupported buffer inputs.
+the RC handover. RC may reject missing or unsupported buffer inputs.
 
 Each part retains separate installed elements:
 
