@@ -178,3 +178,32 @@ def test_energyplus_accepts_measured_polygon_panes(building, energyplus, tmp_pat
     model = json.loads(next(directory.rglob("*.epJSON")).read_text())
     panes = {k: v for k, v in model["FenestrationSurface:Detailed"].items() if "measured" in k}
     assert {v["number_of_vertices"] for v in panes.values()} == {3, 4}
+
+
+@pytest.mark.parametrize("attached", [False, True])
+def test_physical_inventory_uses_measured_window_area(attached):
+    from epsm_core import Footprint, GeometrySpec
+    from epsm_core.specs import BuildingPart
+
+    building = Building(preset="illustrative-reference")
+    if attached:
+        # Touching parts take the resolved-geometry inventory path.
+        building.geometry = GeometrySpec(parts=(
+            BuildingPart(identifier="a", footprint=Footprint.rectangle(20, 12),
+                         storey_elevations_m=(0, 2.8, 5.6)),
+            BuildingPart(identifier="b", footprint=Footprint(
+                exterior=((20, 0), (30, 0), (30, 12), (20, 12))),
+                storey_elevations_m=(0, 2.8, 5.6)),
+        ))
+    facade_id = "a.r0.e0" if attached else SOUTH
+    before = {e.identifier: e.area_m2 for e in building.elements}
+    building.facade = building.facade.updated(measured_windows=(
+        MeasuredWindow(facade_id=facade_id, storey=0, vertices=ARCH),))
+    after = [e for e in building.elements
+             if e.facade_id == facade_id and e.storey == 0]
+    windows = [e for e in after if e.role.name == "WINDOW"]
+    walls = [e for e in after if e.role.name == "EXT_WALL"]
+    assert sum(e.area_m2 for e in windows) == pytest.approx(
+        MeasuredWindow(facade_id=facade_id, storey=0, vertices=ARCH).area_m2)
+    gross = sum(before[e.identifier] for e in (*windows, *walls) if e.identifier in before)
+    assert sum(e.area_m2 for e in (*windows, *walls)) == pytest.approx(gross, rel=1e-9)

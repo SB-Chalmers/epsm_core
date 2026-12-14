@@ -167,7 +167,12 @@ def physical_elements(geometry, facade, construction_set):
             height = face.storey_elevations_m[storey + 1] - face.storey_elevations_m[storey]
             gross = face.length_m * height
             glazing_area = 0.0
-            if facade is not None:
+            measured = [w for w in (facade.measured_windows if facade is not None else ())
+                        if (w.facade_id, w.storey) == (face.facade_id, storey)]
+            if measured:
+                # Measured windows replace the generated layout, as in the thermal model.
+                glazing_area = sum(w.area_m2 for w in measured)
+            elif facade is not None:
                 rectangles, _ = window_rectangles(
                     face.length_m, height, facade.value_for("wwr", face.facade_id, storey),
                     facade.value_for("layout", face.facade_id, storey))
