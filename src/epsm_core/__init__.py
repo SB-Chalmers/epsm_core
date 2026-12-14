@@ -61,6 +61,7 @@ from .constructions import solve_element_insulation
 from .delivery import apply_delivery
 from .dhw import DHWProfileSpec
 from .district import DistrictPlan
+from .engines import EnergyPlusEngine, Engine, available_engines, engine
 from .gains import InternalGainSeries, resolve_internal_gains
 from .generic_programme import GenericOtherProgramme
 from .inventory import MaterialFlows, MaterialInventory, MaterialQuantity
@@ -143,6 +144,7 @@ __all__ = [
     "Weather",
     "Equipment",
     "run_building", "thermal_construction", "preflight_energyplus",
+    "Engine", "EnergyPlusEngine", "engine", "available_engines",
     "solve_element_insulation",
     "DHWProfileSpec",
     "GenericOtherProgramme",

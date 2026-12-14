@@ -2,6 +2,13 @@
 
 ## New
 
+- **One engine interface.** `epsm_core.engine("energyplus" | "rc", **options)` returns
+  an engine with `name`, `assumptions`, `check(building, weather=None)` and
+  `run(building, weather=, directory=None)`. EnergyPlus implements it as
+  `EnergyPlusEngine`; other engines register under the `epsm_core.engines` entry-point
+  group, so Core does not import them. `available_engines()` lists what is installed.
+  `apply_candidates(..., year=)` applies catalogue candidates as a dated stage. See
+  [simulation engines](docs/engines.md). (#126)
 - **Dated renovation steps.** `building.renovate(*measures, year=2027)` gives a step a
   calendar year, so a staged package is a sequence of dated building states. The year
   is on `RenovationStage.year` and `MaterialFlows.year`, and `lineage_to_dict()` /
