@@ -12,7 +12,11 @@ from ._representation import bounded_summary
 
 @dataclass(frozen=True)
 class MaterialQuantity:
-    """One installed material occurrence; unknown mass is never represented by zero."""
+    """One installed material occurrence; unknown mass is never represented by zero.
+
+    Installations keep their own quantity basis: ``area_m2``, ``count``, ``length_m``
+    or ``capacity_kw`` (rated capacity of a heat generator), the others None.
+    """
 
     occurrence_id: str
     material_id: str
@@ -29,6 +33,7 @@ class MaterialQuantity:
     kind: str = "material"
     factor_refs: tuple[tuple[str, str], ...] = ()
     length_m: float | None = None
+    capacity_kw: float | None = None
 
     def __repr__(self):
         return bounded_summary(type(self).__name__, material=self.material_id,
@@ -48,7 +53,8 @@ class MaterialQuantity:
             "area_m2": self.area_m2,
             "volume_m3": self.volume_m3,
             "mass_kg": self.mass_kg,
-            "count": self.count, "length_m": self.length_m, "kind": self.kind,
+            "count": self.count, "length_m": self.length_m,
+            "capacity_kw": self.capacity_kw, "kind": self.kind,
             "factor_refs": dict(self.factor_refs),
             "material": self.material.to_dict() if self.material is not None else None,
         }
@@ -176,5 +182,6 @@ def material_inventory(elements, equipment=(), installations=()):
             count=item.quantity if item.unit == "item" else None, kind="installation",
             factor_refs=item.factor_refs,
             length_m=item.quantity if item.unit == "m" else None,
+            capacity_kw=item.quantity if item.unit == "kW" else None,
         ))
     return MaterialInventory(rows)

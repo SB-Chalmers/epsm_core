@@ -112,3 +112,15 @@ def test_both_engines_see_the_heat_pump_through_the_shared_step(
     demand = np.full(spec.climate.hours_in_year, 2.4)
     delivered = apply_delivery(spec, space_heating_kwh=demand)
     np.testing.assert_allclose(delivered["space_heating_carrier_input_kwh"], 1.0)
+
+
+def test_material_flows_keep_the_rated_capacity_for_lca(existing, heat_pump):
+    renovated = apply_candidates(existing, heat_pump, design_outdoor_temperature_c=DVUT)
+    capacity = dict(renovated.stages[0].quantities[0].drivers)["heating_capacity_kw"]
+    (flow,) = renovated.material_flows
+    (row,) = [r for r in flow.installed if r.material_id == "heat_pump.air_water_unit"]
+    assert row.capacity_kw == pytest.approx(capacity)
+    assert row.count is None and row.area_m2 is None and row.length_m is None
+    (data,) = [r for r in flow.to_dict()["installed"]
+               if r["material_id"] == "heat_pump.air_water_unit"]
+    assert data["capacity_kw"] == pytest.approx(capacity)
