@@ -9,8 +9,9 @@
 # Research Area of Sustainable Built Environments
 # Chalmers University of Technology, Gothenburg
 # Date created: 2026-09-06 (documentation-header creation; not original file creation)
-# Date modified: 2026-09-13
+# Date modified: 2026-12-14
 # Changelog:
+#   2026-12-14 - Omit window panes below EnergyPlus's small-surface area and report why.
 #   2026-09-13 - Omit scaled windows that are too small for EnergyPlus and report why.
 #   2026-09-11 - Generate facade openings and shading with shared graph vertices.
 #   2026-09-06 - Document facades interfaces, examples, constraints and processing rationale.
@@ -40,10 +41,11 @@ import math
 from dataclasses import dataclass
 
 import numpy as np
-from shapely import unary_union
+from shapely import constrained_delaunay_triangles, unary_union
 from shapely.geometry import Polygon, box
+from shapely.geometry.polygon import orient
 
-from .surface_checks import MIN_GENERATED_EDGE_M
+from .surface_checks import MIN_GENERATED_AREA_M2, MIN_GENERATED_EDGE_M
 
 
 @dataclass(frozen=True)
@@ -490,8 +492,17 @@ def resolve_openings(spec, graph):
                 if merged:
                     break
         parts = rectangles
+        measured = [
+            w for w in spec.facade.measured_windows if (w.facade_id, w.storey) == (fid, storey)
+        ]
+        suppression_reason, label = None, None
+        if measured:
+            # Measured windows replace generated placement on this facade storey.
+            parts, label = [], "measured"
+            panes, suppression_reason = _measured_openings(
+                measured, fid, storey, faces, shapes, union, world)
+            openings.extend(panes)
         # 4. Place logical windows on complete rectangular runs, then intersect each parent.
-        suppression_reason = None
         for ri, shape in enumerate(sorted(parts, key=lambda p: p.bounds)):
             x0, y0, x1, y1 = shape.bounds
             rects, label = window_rectangles(x1 - x0, y1 - y0, wwr, layout)
@@ -533,6 +544,14 @@ def resolve_openings(spec, graph):
                             f"Core's {MIN_GENERATED_EDGE_M:g} m safety limit for EnergyPlus."
                         )
                         continue
+                    # Both edges can pass the length limit while the pane is still below
+                    # EnergyPlus's small-surface warning, which would reject the building.
+                    if piece.area < MIN_GENERATED_AREA_M2:
+                        suppression_reason = (
+                            f"Opening of {piece.area:.2e} m2 omitted because it is below Core's "
+                            f"{MIN_GENERATED_AREA_M2:g} m2 safety limit for EnergyPlus."
+                        )
+                        continue
                     name = logical + "_" + face.name
                     metadata = dict(
                         facade_id=fid,
@@ -570,18 +589,162 @@ def resolve_openings(spec, graph):
                     zone=face.zone,
                     storey=storey,
                     local_wwr=area / face.area,
-                    requested_wwr=wwr if layout.mode != "dimensions" else None,
+                    requested_wwr=wwr if layout.mode != "dimensions" and not measured else None,
                     pattern=label,
                     cardinal=cardinal(face.vertices[0], face.vertices[1]),
                     gross_area_m2=face.area,
                     requested_window_area_m2=face.area * wwr
-                    if layout.mode != "dimensions"
+                    if layout.mode != "dimensions" and not measured
                     else None,
                     window_area_m2=area,
                     opening_suppression_reason=suppression_reason,
                 )
             )
     return openings, reports
+
+
+def _convex_pieces(polygon):
+    """Split a simple polygon into counterclockwise triangles and convex quadrilaterals.
+
+    Parameters
+    ----------
+    polygon : Polygon
+        Simple polygon without holes, in facade coordinates.
+
+    Returns
+    -------
+    list of Polygon
+        Pieces with three or four vertices whose areas sum to the polygon area.
+
+    Notes
+    -----
+    EnergyPlus windows take three or four vertices. A convex polygon with at most four
+    vertices is returned unchanged; otherwise a constrained Delaunay triangulation is
+    built and neighbouring triangles are paired into convex quadrilaterals where possible,
+    as honeybee-energy does for apertures with more than four vertices.
+    """
+    polygon = orient(polygon.simplify(0), 1.0)
+    if len(polygon.exterior.coords) <= 5 and polygon.convex_hull.area - polygon.area < 1e-12:
+        return [polygon]
+    triangles = [orient(t, 1.0) for t in constrained_delaunay_triangles(polygon).geoms]
+    pieces, used = [], set()
+    for i, a in enumerate(triangles):
+        if i in used:
+            continue
+        used.add(i)
+        for j in range(i + 1, len(triangles)):
+            if j in used:
+                continue
+            shared = a.boundary.intersection(triangles[j].boundary)
+            if shared.length <= 1e-9:
+                continue
+            quad = orient(unary_union([a, triangles[j]]).simplify(0), 1.0)
+            if (quad.geom_type == "Polygon" and len(quad.exterior.coords) == 5
+                    and quad.convex_hull.area - quad.area < 1e-12):
+                used.add(j)
+                a = quad
+                break
+        pieces.append(a)
+    total = sum(p.area for p in pieces)
+    if abs(total - polygon.area) > 1e-9 * max(1.0, polygon.area):
+        raise ValueError("Measured window split does not conserve area")
+    return pieces
+
+
+def _measured_openings(windows, fid, storey, faces, shapes, union, world):
+    """Turn measured windows on one facade storey into thermal panes.
+
+    Parameters
+    ----------
+    windows : sequence of MeasuredWindow
+        Measured windows on this facade storey.
+    fid : str
+        Facade identifier.
+    storey : int
+        Zero-based storey.
+    faces : list
+        Exposed main-storey thermal walls of this facade storey.
+    shapes : dict
+        Wall polygons in facade coordinates, by surface name.
+    union : Polygon or MultiPolygon
+        Union of ``shapes``.
+    world : callable
+        Lift facade coordinates ``(along_m, height_m)`` into world coordinates.
+
+    Returns
+    -------
+    tuple
+        Opening list and a clipping note (or None).
+
+    Raises
+    ------
+    ValueError
+        A window does not keep the minimum clearance inside the exposed wall, or a
+        non-rectangular window crosses a thermal wall boundary.
+    """
+    clearance = MIN_GENERATED_EDGE_M
+    usable = union.buffer(-clearance, join_style=2)
+    panes, note = [], None
+    for index, window in enumerate(windows):
+        name = window.identifier if window.identifier is not None else str(index)
+        logical = f"{fid}_floor{storey}_measured_{name}"
+        polygon = orient(window.polygon, 1.0)
+        if polygon.difference(usable).area > 1e-9:
+            raise ValueError(
+                f"Measured window {name!r} on {fid} storey {storey} must lie inside the "
+                f"exposed wall and keep {clearance:g} m from its edges")
+        base = dict(
+            facade_id=fid,
+            storey=storey,
+            pattern="measured",
+            logical_window=logical,
+            logical_vertices=[world(x, y) for x, y in polygon.exterior.coords[:-1]],
+            requested_wwr=None,
+            measured_window=name,
+        )
+        if window.is_rectangle:
+            opening = box(*polygon.bounds)
+            for face in faces:
+                parent = shapes[face.name]
+                piece = opening.intersection(parent)
+                if piece.area < 1e-9:
+                    continue
+                if piece.intersects(parent.boundary):
+                    # Strictly inside the parent, as at generated thermal splits.
+                    note = "Measured window clipped for parent-edge clearance at a thermal split"
+                    piece = piece.intersection(parent.buffer(-clearance, join_style=2))
+                px0, py0, px1, py1 = piece.bounds
+                if piece.is_empty or min(px1 - px0, py1 - py0) < clearance:
+                    raise ValueError(
+                        f"Measured window {name!r} on {fid} storey {storey} leaves a fragment "
+                        "under 0.01 m at a thermal split; move it or change the zoning")
+                panes.append(Opening(
+                    logical + "_" + face.name,
+                    face.name,
+                    [world(px0, py0), world(px1, py0), world(px1, py1), world(px0, py1)],
+                    piece.area,
+                    dict(base, part_id=face.part_id, zone=face.zone),
+                ))
+            continue
+        hosts = [
+            face for face in faces
+            if polygon.difference(shapes[face.name].buffer(-clearance, join_style=2)).area
+            <= 1e-9
+        ]
+        if not hosts:
+            raise ValueError(
+                f"Non-rectangular measured window {name!r} on {fid} storey {storey} crosses a "
+                "thermal wall boundary; keep it within one zone's wall")
+        face = hosts[0]
+        for k, piece in enumerate(_convex_pieces(polygon)):
+            panes.append(Opening(
+                f"{logical}_p{k}_{face.name}",
+                face.name,
+                [world(x, y) for x, y in piece.exterior.coords[:-1]],
+                piece.area,
+                dict(base, part_id=face.part_id, zone=face.zone),
+            ))
+    return panes, note
 
 
 def shading_geometry(spec, graph, openings):
@@ -671,17 +834,24 @@ def shading_geometry(spec, graph, openings):
         fid, floor = o.metadata["facade_id"], o.metadata["storey"]
         depth = spec.facade.value_for("reveal_depth_m", fid, floor)
         v = np.array(o.metadata["logical_vertices"])
-        u = v[1] - v[0]
-        u /= np.linalg.norm(u)
+        # The facade direction; logical vertices of a measured polygon need not start
+        # with a horizontal edge, so take the first horizontal one.
+        u = next(v[(i + 1) % len(v)] - v[i] for i in range(len(v))
+                 if abs(v[(i + 1) % len(v)][2] - v[i][2]) < 1e-9
+                 and np.linalg.norm(v[(i + 1) % len(v)] - v[i]) > 1e-9)
+        u = u / np.linalg.norm(u)
         outward = np.cross(u, [0, 0, 1])
+        along = (v - v[0]) @ u
+        top = v[:, 2].max()
         h = spec.facade.value_for("overhang", fid, floor)
         if depth:
-            for i in range(4):
+            for i in range(len(v)):
+                a, b = v[i], v[(i + 1) % len(v)]
                 # A coincident overhang already contains the upper reveal. Emitting
                 # both makes polygon shadow intersections grow exponentially.
-                if i == 2 and not h.continuous and h.offset_above_m == 0 and h.depth_m >= depth:
+                upper = abs(a[2] - top) < 1e-9 and abs(b[2] - top) < 1e-9
+                if upper and not h.continuous and h.offset_above_m == 0 and h.depth_m >= depth:
                     continue
-                a, b = v[i], v[(i + 1) % 4]
                 add(
                     logical_name + f"_reveal_{i}",
                     [a, b, b + outward * depth, a + outward * depth],
@@ -697,8 +867,13 @@ def shading_geometry(spec, graph, openings):
                 )
         h = spec.facade.value_for("overhang", fid, floor)
         if h.depth_m and not h.continuous:
-            a = v[3] - u * h.side_extension_m + [0, 0, h.offset_above_m]
-            b = v[2] + u * h.side_extension_m + [0, 0, h.offset_above_m]
+            if o.metadata.get("pattern") != "measured":
+                left, right = v[3], v[2]
+            else:
+                left = v[0] + u * (along.min() - along[0]) + [0, 0, top - v[0][2]]
+                right = v[0] + u * (along.max() - along[0]) + [0, 0, top - v[0][2]]
+            a = left - u * h.side_extension_m + [0, 0, h.offset_above_m]
+            b = right + u * h.side_extension_m + [0, 0, h.offset_above_m]
             add(
                 logical_name + "_overhang",
                 [a, b, b + outward * h.depth_m, a + outward * h.depth_m],
@@ -857,18 +1032,22 @@ def panelize_receiving_walls(graph, openings):
         length = np.linalg.norm(u)
         u /= length
         height = v[3][2] - v[0][2]
-        spans = sorted(
-            (
-                float((np.asarray(o.vertices[0]) - origin) @ u),
-                float((np.asarray(o.vertices[1]) - origin) @ u),
-            )
-            for o in windows
-        )
-        cuts = [
-            0,
-            *[(b + c) / 2 for (a, b), (c, d) in zip(spans, spans[1:]) if c > b + 1e-8],
-            length,
-        ]
+        # A logical window may be several panes (measured polygons): span all of them.
+        logical = {}
+        for o in windows:
+            along = [float((np.asarray(p) - origin) @ u) for p in o.vertices]
+            lo, hi = logical.get(o.metadata.get("logical_window", o.name), (np.inf, -np.inf))
+            logical[o.metadata.get("logical_window", o.name)] = (
+                min(lo, *along), max(hi, *along))
+        if len(logical) < 2:
+            surfaces.append(face)
+            continue
+        cuts, reach = [0], -np.inf
+        for start, end in sorted(logical.values()):
+            if reach > -np.inf and start > reach + 1e-8:
+                cuts.append((reach + start) / 2)
+            reach = max(reach, end)
+        cuts.append(length)
         for i, (a, b) in enumerate(zip(cuts, cuts[1:])):
             bottom = [origin + a * u, origin + b * u]
             verts = [*bottom, bottom[1] + [0, 0, height], bottom[0] + [0, 0, height]]

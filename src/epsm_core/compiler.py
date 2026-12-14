@@ -1175,7 +1175,7 @@ class EnergyPlusCompiler:
                 surface_type="Window",
                 construction_name=glazing_names[key],
                 building_surface_name=opening.parent,
-                number_of_vertices=4,
+                number_of_vertices=len(opening.vertices),
                 **fields,
             )
             add(
@@ -1198,7 +1198,8 @@ class EnergyPlusCompiler:
                     for x, y, z in serialize_vertices(shadow_vertices)
                 ],
             )
-        unknown = {o.facade_id for o in spec.facade.overrides} - graph.valid_facades
+        unknown = {o.facade_id for o in (*spec.facade.overrides, *spec.facade.measured_windows)
+                   } - graph.valid_facades
         if unknown:
             raise ValueError(f"Overrides reference unknown facades: {sorted(unknown)}")
         if spec.envelope.foundation.method == "kiva":

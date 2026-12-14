@@ -45,6 +45,7 @@ from .facade import BalconySpec as BalconySpec
 from .facade import FacadeOverride as FacadeOverride
 from .facade import FacadeSpec as FacadeSpec
 from .facade import GlazingSpec as GlazingSpec
+from .facade import MeasuredWindow as MeasuredWindow
 from .facade import OverhangSpec as OverhangSpec
 from .facade import WindowLayoutSpec as WindowLayoutSpec
 from .facade import WindowPattern as WindowPattern

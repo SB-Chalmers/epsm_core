@@ -8,7 +8,7 @@ EPSM creates procedural energy-model geometry from metric footprints, known heig
 | Massing | Nonoverlapping plan-area parts with unequal heights; all parts begin at uniform grade |
 | Storeys | Explicit elevations, or a storey count and height; physical intermediate slabs |
 | Basement | Full-footprint basement, conditioned or unconditioned; explicit boundary constructions |
-| Windows | Scaled openings; repeated openings from WWR or dimensions; facade/storey overrides |
+| Windows | Scaled openings; repeated openings from WWR or dimensions; facade/storey overrides; measured window polygons |
 | Attached shading | Reveal fins, window or continuous overhangs, open balconies and screens |
 | Roof | Flat, mono-pitch, gable and hip; pitched roofs use cold attics |
 | Whole-building zoning | One zone per connected compatible volume |
@@ -19,7 +19,7 @@ EPSM creates procedural energy-model geometry from metric footprints, known heig
 | Synthetic context | Rural, low-rise dense and high-rise dense illustrative scenarios |
 | Inspection | Facade catalog and geometry-only preview, independent of EnergyPlus |
 
-Supplied floorplans, individually positioned windows, BIM import, terrain steps, arbitrary overlapping solids, partial foundations, occupied pitched rooms, intersecting roof unions, dormers, enclosed balconies and vegetation are outside this release. Touching parts with pitched roofs remain unsupported; combine compatible footprints upstream or use separated parts.
+Supplied floorplans, BIM import, terrain steps, arbitrary overlapping solids, partial foundations, occupied pitched rooms, intersecting roof unions, dormers, enclosed balconies and vegetation are outside this release. Touching parts with pitched roofs remain unsupported; combine compatible footprints upstream or use separated parts.
 
 ## Footprints and facade identity
 
@@ -58,6 +58,33 @@ Rotate the scene with `orientation_deg`; for other outlines, pass rings to `Foot
 
 `orientation_deg` rotates the complete scene clockwise, including context. Geographic district inputs already carry their orientation and therefore use zero additional rotation.
 
+### Footprints from GIS files and OpenStreetMap
+
+`epsm_core.gis` reads real footprints and puts them in a metric projected CRS. It needs the `gis` extra (`pip install "epsm_core[gis]"`, which adds `pyproj` and `pyogrio`).
+
+| Reader | Source |
+| --- | --- |
+| `footprints_from_geojson(source)` / `footprint_from_geojson(source, feature=0)` | GeoJSON file or mapping: FeatureCollection, Feature, Polygon or MultiPolygon |
+| `footprints_from_file(path, layer=None)` | Shapefile, GeoPackage or any other vector file GDAL reads |
+| `footprint_from_osm(way_id=..., relation_id=..., url=...)` | One OpenStreetMap building, fetched through the Overpass API |
+| `footprint_from_overpass(data, way_id=..., relation_id=...)` | A saved Overpass JSON response, offline |
+
+Each returns `GisFootprint` objects with the `polygon`, its metric `crs`, the `source_crs`, a `source` label such as `osm:way/90851303` and the source `properties` (OSM tags or attribute columns). Coordinates are not shifted to a local origin, so footprints read together stay in one frame and can be used as neighbours or party-wall partners. Lon/lat input goes to the UTM zone that contains it; pass `target_crs="EPSG:3006"` for SWEREF99 TM. Metric projected input is kept as it is. Holes and multipart footprints are kept, and OSM multipolygon relations are assembled from their outer and inner ways, including outer rings split over several ways.
+
+`footprint.geometry(storeys=..., storey_height_m=..., **options)` extrudes it into a `GeometrySpec` with `source_crs` set to the footprint's CRS. Without explicit values, the storey count comes from `building:levels`, `levels`, `floors`, `num_floors` or `storeys`, and the storey height from `storey_height_m`, `floor_height_m` or `floor_height`, or from `height`, `building:height` or `height_m` divided by the storey count. Nothing is filled in: if a value is missing, the call raises and asks for it. `footprint.height_evidence()` shows which values were chosen and from which property. Parts get `height_status="inferred"` when both values came from the source and `"assumed"` when the caller supplied one.
+
+```python
+from epsm_core.gis import footprint_from_osm, footprints_from_geojson
+
+building = footprint_from_osm(url="https://www.openstreetmap.org/way/90851303", target_crs="EPSG:3006")
+geometry = building.geometry(storey_height_m=2.8)   # storeys from building:levels
+
+block = footprints_from_geojson("block.geojson", target_crs="EPSG:3006")
+geometries = [f.geometry(storeys=4, storey_height_m=3) for f in block]
+```
+
+The OSM reader sends one request to `https://overpass-api.de/api/interpreter` with a 30 s timeout and writes nothing. Save the Overpass response and use `footprint_from_overpass` to repeat an import offline. This code moved here from `epsm_rc.gis_footprint`, which will deprecate its copy.
+
 ## Windows and attached shading
 
 `WindowLayoutSpec(mode="scaled")` places one area-scaled opening per contiguous rectangular exposure run. If scaling would make either opening edge shorter than the safe EnergyPlus limit, Core leaves that run opaque and records the reason alongside its requested and applied WWR. `mode="wwr"` solves repeated openings at the requested WWR. `mode="dimensions"` accepts window width, height and centre spacing; achieved WWR becomes an output. Infeasible requests in those explicit layout modes raise an error.
@@ -67,6 +94,28 @@ Facade defaults apply first, then facade-wide overrides, then storey-specific ov
 Logical window placement is independent of thermal zoning. A window crossing a thermal boundary is represented by multiple EnergyPlus panes; reports distinguish logical window and pane counts. Reveals and overhangs follow the logical opening, avoiding new shade edges at thermal cuts.
 
 `reveal_depth_m` represents recess shading using outward fins around coplanar glazing. It does not model frame conduction or change the supplied window U-value. Balconies are opaque open shading surfaces; their junction thermal bridges and enclosed volumes are not modelled. Keep `solar_shading_factor=1` unless it represents an additional effect beyond explicit geometry.
+
+### Measured windows
+
+When the openings of a facade storey have been surveyed, give them as `FacadeSpec.measured_windows` instead of a WWR. Each `MeasuredWindow` names its `facade_id` and zero-based `storey`, and gives its outline as `(along_m, height_m)` points: distance along the facade from its start point (as in `geometry.facades()`) and height above that storey's floor.
+
+```python
+from epsm_core import MeasuredWindow
+
+arched = MeasuredWindow(
+    facade_id="main.r0.e0", storey=1, identifier="stair",
+    vertices=((2, 0.9), (3.2, 0.9), (3.2, 2.0), (2.6, 2.4), (2, 2.0)),
+)
+door = MeasuredWindow.rectangle("main.r0.e0", 0, start_m=5, sill_m=0.1, width_m=1.0, height_m=2.1)
+building.facade = building.facade.updated(measured_windows=(arched, door))
+```
+
+- Measured windows replace generated ones on their facade storey. Other storeys and facades keep the WWR layout; set an override with `wwr=0` for a storey with no windows.
+- Any simple polygon works. EnergyPlus windows have three or four vertices, so other shapes are split into triangles and convex quadrilaterals (as honeybee-energy does for apertures with more than four vertices). The panes share one logical window, and their areas add up to the polygon's.
+- A window must lie inside the exposed wall and keep 0.01 m from its edges. A rectangle may cross a thermal split, like a generated window; a non-rectangular window must stay within one thermal wall.
+- Glazing, reveals and overhangs follow the facade and storey settings. Reveals run along every edge of the polygon, and an overhang spans its full width above the highest point.
+- Polygons must not overlap on a storey, and identifiers must be unique within a facade. Unknown facades or storeys, and windows that extend past the facade length or storey height, are rejected when the building is validated.
+- epsm_rc does not read measured windows yet, so `Building.readiness(engine="epsm_rc")` lists them as unsupported.
 
 ![Resolved roof shells and facade details illustrating scaled and repeated openings, reveal fins, overhangs and open balconies.](figures/roof-and-facade.svg)
 

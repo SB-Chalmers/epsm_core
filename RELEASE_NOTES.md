@@ -2,12 +2,38 @@
 
 ## New
 
+- **Measured windows.** `FacadeSpec.measured_windows` takes `MeasuredWindow` polygons in
+  facade coordinates (distance along the facade, height above the storey floor) and uses
+  them instead of the generated layout on their facade storey. Non-rectangular windows
+  are split into three- and four-vertex EnergyPlus panes with the same total area;
+  reveals and overhangs follow the polygon. `FenestrationSurface:Detailed` now writes the
+  pane's actual vertex count. Buildings without measured windows give the same epJSON.
+  epsm_rc does not read them yet and readiness says so. See
+  [measured windows](docs/geometry.md#measured-windows). (#128)
 - **One delivery and PV step for every engine.** `epsm_core.apply_delivery(spec,
   space_heating_kwh=..., dhw_kwh=..., exhaust_temperature_c=..., reference_area_m2=...,
   airflows=...)` returns the FVP, space-heat delivery and PVWatts hourly arrays in kWh.
   The EnergyPlus runner now calls it, and EnergyPlus results are unchanged (checked hour
   by hour against the previous runner). Reduced engines such as epsm_rc call the same
   function, so PV stays a single SAM PVWatts implementation. (#125)
+- **Footprints from GIS files and OpenStreetMap.** `epsm_core.gis` reads GeoJSON,
+  shapefiles, GeoPackages and other GDAL vector files, OpenStreetMap ways and
+  multipolygon relations (through Overpass) and saved Overpass responses. Each
+  footprint is projected into a metric CRS (UTM by default, or `target_crs`), keeps
+  holes, parts and source properties, and `GisFootprint.geometry()` extrudes it with
+  storey count and height taken from the caller or from source tags, never filled in.
+  New optional extra `gis` (`pyproj`, `pyogrio`). The code comes from
+  `epsm_rc.gis_footprint`, which can now deprecate its copy; unlike that copy it keeps
+  real projected coordinates, and assembles relations with courtyards and split outer
+  rings. See [geometry](docs/geometry.md#footprints-from-gis-files-and-openstreetmap). (#133)
+
+## Fixed
+
+- **Tiny window panes.** A window piece whose edges pass the 0.01001 m limit can still be
+  smaller than 0.001 m², where EnergyPlus 24.2 warns "Very small surface area" and Core
+  rejects the run as invalid geometry. Window placement now omits panes below 0.0011 m²
+  and reports why in the facade's `opening_suppression_reason`, so one sliver no longer
+  rejects the whole building. Larger windows are unchanged. (#147, epsm#63)
 
 ## Changed
 

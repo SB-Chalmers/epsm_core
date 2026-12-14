@@ -1404,6 +1404,8 @@ class Building:
                             or (overhangs and not rc_overhang_shading)):
                         unsupported.append(
                             "epsm_rc does not model explicit facade shading geometry")
+                    if facade.measured_windows:
+                        unsupported.append("epsm_rc does not read measured windows yet")
             for element in self.elements:
                 if (element.role == ElementRole.WINDOW and element.construction is not None
                         and not isinstance(element.construction, WindowElement)):

@@ -66,7 +66,7 @@ jobs:
         cache-dependency-path: |
           pyproject.toml
           .ci/epsm_data/pyproject.toml
-    - run: python -m pip install build .ci/epsm_data '.[dev,geometry]'
+    - run: python -m pip install build .ci/epsm_data '.[dev,geometry,gis]'
     - name: Reuse required EnergyPlus 24.2
       id: energyplus-cache
       uses: actions/cache@v4

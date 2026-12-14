@@ -252,6 +252,20 @@ class BuildingSpec(Spec):
                 and override.storey not in catalog[override.facade_id].storeys
             ):
                 raise ValueError(f"Override references nonexistent storey: {override.facade_id}")
+        for window in self.facade.measured_windows:
+            info = catalog.get(window.facade_id)
+            if info is None:
+                raise ValueError(f"Measured window references unknown facade: {window.facade_id}")
+            if window.storey not in info.storeys:
+                raise ValueError(
+                    f"Measured window references nonexistent storey {window.storey} "
+                    f"on {window.facade_id}")
+            z = info.storey_elevations_m
+            x0, y0, x1, y1 = window.polygon.bounds
+            if x1 > info.length_m + 1e-9 or y1 > z[window.storey + 1] - z[window.storey] + 1e-9:
+                raise ValueError(
+                    f"Measured window on {window.facade_id} storey {window.storey} extends "
+                    f"beyond the facade ({info.length_m:g} m long) or the storey height")
         from ..context import validate_context
 
         validate_context(self.geometry, self.context)
