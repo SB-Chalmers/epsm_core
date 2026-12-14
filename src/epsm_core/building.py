@@ -15,10 +15,9 @@ from dataclasses import dataclass, field, replace
 from typing import Literal
 from uuid import UUID, uuid4
 
-from epsm_data import HVACTemplate
+from epsm_data import HVACTemplate, construction_set_from_dict, construction_set_to_dict
 from epsm_data.domain import ConstructionSet, Element, WindowElement
 from epsm_data.domain.enums import BuildingElement as ElementRole
-from epsm_data.serialization import construction_set_from_dict, construction_set_to_dict
 from pydantic import TypeAdapter, ValidationError
 
 from epsm_core._logging import operation as logged_operation

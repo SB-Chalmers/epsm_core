@@ -9,8 +9,8 @@ from __future__ import annotations
 from types import SimpleNamespace
 
 from epsm_data.domain import Element
+from epsm_data.domain.element import surface_resistances
 from epsm_data.domain.enums import BuildingElement as Role
-from epsm_data.thermal.boundary_conditions import get_boundary_resistances
 
 from epsm_core._logging import operation as logged_operation
 
@@ -51,7 +51,7 @@ def thermal_construction(element):
                 visible_absorptance=mean("visible_absorptance"),
                 roughness=layer.materials[0].material.roughness.value,
             )))
-    rsi, rse = get_boundary_resistances(element.application)
+    rsi, rse = surface_resistances(element.application)
     return ConstructionSpec(layers=tuple(layers), surface_resistance_m2k_w=rsi + rse)
 
 
