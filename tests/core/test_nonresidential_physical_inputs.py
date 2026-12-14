@@ -38,7 +38,7 @@ def material_totals(assembly):
 
 
 @pytest.mark.parametrize("role, films", [(Role.EXT_WALL, .17), (Role.INTERMEDIATE_FLOOR, .26)])
-def test_physical_thermal_handoff_retains_domain_nominal_boundary_resistance(role, films):
+def test_physical_thermal_handover_retains_domain_nominal_boundary_resistance(role, films):
     source = reference().construction_set.elements[role]
     assembly = thermal_construction(source)
     assert assembly.surface_resistance_m2k_w == pytest.approx(films)

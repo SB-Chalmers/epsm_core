@@ -50,7 +50,7 @@ with hourly_schedule_scope():
     heating_setpoints = spec.use.heating_setpoint.hourly(weather.calendar_year)
 ```
 
-This advanced handoff checks readiness, validates the specification and resolves
+This advanced handover checks readiness, validates the specification and resolves
 geometry once. `spec` and `physical` are caller-owned working objects; their maps
 may be mutable. `resolved` stays immutable, and none of these values can change
 the source snapshot or another call's inputs. Snapshot and resolved export
