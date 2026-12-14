@@ -84,10 +84,9 @@ These are the cases RC refuses while EnergyPlus accepts them
 | 5R1C with an unconditioned basement, separately operated zones or an unconditioned part | Permanent | The legacy 5R1C model has one zone. The default ISO 52016-1 network runs these buildings |
 | Unconditioned basement with faces to outdoor air | Planned | RC's basement zone has ground and house boundaries only |
 | ISO 13370 periodic ground method with a basement under several parts | Permanent (epsm_rc#104) | The default conductance multiplier runs these buildings |
-| Conditioned attics | Planned (epsm_rc#154) | In progress in RC; Core keeps its message until the release |
 | Context shading | Needs epsm_rc 0.8.3 | Reported by Core only when no such release is installed |
 | Overhangs, reveals and balconies | Needs epsm_rc 0.12.1 / 0.13.0 | Reported by Core only when no such release is installed |
-| Detached unconditioned parts, unconditioned basements, measured windows | Needs epsm_rc 0.14.0 | Run on RC dev; Core keeps its message until that release |
+| Detached unconditioned parts, unconditioned basements, measured windows, conditioned attics | Needs epsm_rc 0.14.0 | Run on RC dev; Core keeps its message until that release |
 
 Apartment zoning and attached unconditioned parts are refused by Core for both
 engines, so they are not exceptions. Detailed HVAC is Phase 2 for both.

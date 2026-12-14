@@ -83,10 +83,11 @@ READINESS_EXCEPTIONS = (
         "message until that release; RC removes it itself.",
         "version"),
     ReadinessException(
-        "rc-conditioned-attic", "epsm_rc", "epsm_rc does not model conditioned attics yet",
-        "Conditioned attics are in progress in RC (epsm_rc#154). Core keeps this message "
-        "until the RC release that runs them.",
-        "planned", "epsm_rc#154"),
+        "rc-conditioned-attic-version", "epsm_rc",
+        "epsm_rc does not model conditioned attics yet",
+        "Conditioned attics run in epsm_rc 0.14.0 (dev, epsm_rc#154). Core keeps this "
+        "message until that release; RC removes it itself.",
+        "version"),
     ReadinessException(
         "rc-context-shading-version", "epsm_rc",
         "epsm_rc does not model explicit context shading",
