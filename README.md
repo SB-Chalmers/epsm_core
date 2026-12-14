@@ -34,12 +34,26 @@ python -m pip install -e .
 from epsm_core import Building
 
 building = Building(preset="illustrative-reference")
-print(building)
+print(building.check("energyplus"))        # what is missing, if anything
 print(building.quantities().by_material())
+
+result = building.run(weather="weather.epw", engine="energyplus")
+result.table()                             # annual results; result.plot("monthly")
 ```
 
 The preset contains illustrative teaching inputs. For a simulation, supply your
-own building assumptions, a local EPW and an EnergyPlus 24.2 installation.
+own building assumptions, a local EPW and an EnergyPlus 24.2 installation, or
+install epsm_rc and use `engine="rc"`.
+
+| Feature | Extra | External prerequisite |
+| --- | --- | --- |
+| Building authoring, quantities, schemas | none | none |
+| Roof straight skeletons | `geometry` | none |
+| GIS footprints | `gis` | none |
+| PV yield | `pv` | none |
+| Result tables and plots | `results` | none |
+| EnergyPlus runs | none | EnergyPlus 24.2 (`ENERGYPLUS_EXE`) |
+| API reference build | `docs` | none |
 Interactive browser and notebook display uses the separate `epsm_viewer` package.
 
 For material-backed U-value assumptions, use the explicit
@@ -52,7 +66,8 @@ They solve a selected layer depth without replacing its actual materials.
 - [Physical building authoring](docs/physical-building.md)
 - [Notebook lessons](demo/README.md)
 - [Usage and simulation](docs/usage.md)
-- [API reference](docs/api.md)
+- [API guide](docs/api.md) and the Sphinx API reference
+  (`python -m sphinx -W -b html docs/reference build/reference`)
 - [Simulation engines](docs/engines.md)
 - [Data formats and JSON Schemas](docs/schemas.md)
 
