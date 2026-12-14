@@ -2,6 +2,13 @@
 
 ## New
 
+- **Researcher verbs and the shared results shape.** `building.check(engine)` and
+  `building.run(weather=..., engine=...)` use the handbook's verbs on the building
+  itself. `SimulationResult` gains `table()`, `to_dataframe()`, `plot(kind)` and
+  `export(path)` (install the new `results` extra for pandas and Matplotlib).
+  `Building`, `Readiness` and `SimulationResult` printouts now end with the next step,
+  and a result no longer prints its hourly arrays. `readiness()` stays as the detailed
+  check. (#136)
 - **Published JSON Schemas.** Each release attaches `building.schema.json`,
   `simulation-result.schema.json`, `scene.schema.json` and `building-spec.schema.json`
   (`epsm-core schemas <directory>` writes them). `SimulationResult.to_dict()` and

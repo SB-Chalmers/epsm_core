@@ -570,8 +570,13 @@ class Readiness:
                 "unsupported": list(self.unsupported)}
 
     def __repr__(self):
-        return bounded_summary(type(self).__name__, ready=self.ready,
-                               missing=len(self.missing), unsupported=len(self.unsupported))
+        summary = bounded_summary(type(self).__name__, ready=self.ready,
+                                  missing=len(self.missing), unsupported=len(self.unsupported))
+        if self.ready:
+            return f"{summary}; next: run(weather=...)"
+        first = (self.missing or self.unsupported)[0]
+        first = first if len(first) <= 60 else first[:59] + "…"
+        return f"{summary}; first to fix: {first}"
 
     __str__ = __repr__
 
@@ -928,7 +933,7 @@ class Building:
         return bounded_summary(type(self).__name__, identifier=self.identifier,
                                parts=len(self.geometry.parts) if self.geometry else 0,
                                elements=len(self.elements), stages=len(self.stages),
-                               preset=self.preset)
+                               preset=self.preset) + "; try building.check()"
 
     __str__ = __repr__
 
@@ -1372,6 +1377,64 @@ class Building:
                     component_ids=previous[e.identifier].component_ids)
             if not reassign and e.identifier in previous and previous[e.identifier].construction
             else e for e in generated)
+
+    def check(self, engine=None, *, weather=None):
+        """Say whether this building is ready to simulate, and what is missing.
+
+        Parameters
+        ----------
+        engine : str, optional
+            ``"energyplus"``, ``"rc"`` or ``"epsm_rc"``, or None for the inputs
+            every engine needs. With an installed engine, its own check is used.
+        weather : Weather or path-like, optional
+            Weather to check alongside the building.
+
+        Returns
+        -------
+        Readiness
+            Missing inputs and unsupported features; true when ready.
+
+        Examples
+        --------
+        >>> from epsm_core import Building
+        >>> Building(preset="illustrative-reference").check().ready
+        True
+        >>> Building.empty().check().missing[0]
+        'geometry'
+        """
+        if engine is None:
+            return self.readiness(weather=weather)
+        from .engines import engine as create
+
+        return create(engine).check(self, weather=weather)
+
+    def run(self, *, weather, engine="energyplus", directory=None, **options):
+        """Simulate one year of this building with an engine.
+
+        Parameters
+        ----------
+        weather : Weather or path-like
+            Complete annual EPW.
+        engine : str
+            ``"energyplus"`` (default), ``"rc"`` or another installed engine.
+        directory : path-like, optional
+            Where the engine writes its files.
+        **options
+            Engine options, such as ``energyplus=`` or RC ``settings=``.
+
+        Returns
+        -------
+        SimulationResult
+            Hourly and annual results in the shared Core format.
+
+        Raises
+        ------
+        ValueError
+            The building is not ready for the engine; ``check(engine)`` says why.
+        """
+        from .engines import engine as create
+
+        return create(engine, **options).run(self, weather=weather, directory=directory)
 
     def readiness(self, purpose="energy", *, engine=None, weather=None, rc_context_shading=None,
                   rc_overhang_shading=None, rc_facade_detail_shading=None):
