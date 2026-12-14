@@ -41,6 +41,7 @@ import numpy as np
 
 from epsm_core._logging import operation as logged_operation
 
+from ._representation import bounded_summary
 from .compiler import ENERGY_VARIABLES
 from .failures import GEOMETRY_INVARIANT_FAILURE, MISSING_EXPECTED_OUTPUT, ResultValidationError
 from .outputs import DEMAND_OUTPUTS
@@ -93,6 +94,106 @@ class SimulationResult:
     diagnostics: dict
     artifacts: dict[str, str]
     time_axis: np.ndarray | None = None
+
+    def __repr__(self):
+        heating = self.scalars.get("space_heating_demand_kwh")
+        summary = bounded_summary(
+            type(self).__name__, run_id=str(self.run_id)[:16],
+            space_heating_kwh=None if heating is None else round(float(heating)),
+            scalars=len(self.scalars), hourly=len(self.hourly))
+        return f"{summary}; try result.table()"
+
+    __str__ = __repr__
+
+    def table(self):
+        """Return the annual results as one readable row.
+
+        Returns
+        -------
+        pandas.DataFrame
+            One row for this run: ``run_id``, then each annual scalar rounded to
+            one decimal. Column names carry their units, as in ``scalars``.
+
+        Raises
+        ------
+        ImportError
+            pandas is not installed (``pip install 'epsm_core[results]'``).
+        """
+        pd = _pandas()
+        row = {"run_id": self.run_id}
+        row.update({name: None if value is None else round(float(value), 1)
+                    for name, value in self.scalars.items()})
+        return pd.DataFrame([row])
+
+    def to_dataframe(self):
+        """Return every hourly series, unrounded, one row per hour.
+
+        Returns
+        -------
+        pandas.DataFrame
+            Indexed by the hour-start time axis when present; one column per
+            hourly series, in the units given by ``units``.
+
+        Raises
+        ------
+        ImportError
+            pandas is not installed (``pip install 'epsm_core[results]'``).
+        """
+        pd = _pandas()
+        index = None
+        if self.time_axis is not None:
+            index = pd.DatetimeIndex(np.asarray(self.time_axis, dtype="datetime64[h]"), name="time")
+        return pd.DataFrame({name: np.asarray(values, dtype=float)
+                             for name, values in self.hourly.items()}, index=index)
+
+    def plot(self, kind="monthly", *, signal="space_heating_demand_kwh", ax=None):
+        """Draw one hourly signal; see ``epsm_core.plotting.plot_result``.
+
+        Returns
+        -------
+        matplotlib.figure.Figure
+            Monthly sums (``kind="monthly"``) or the hourly series (``"hourly"``).
+        """
+        from .plotting import plot_result
+
+        return plot_result(self, kind, signal=signal, ax=ax)
+
+    def export(self, path):
+        """Write the result to a file; the extension chooses the format.
+
+        Parameters
+        ----------
+        path : path-like
+            ``.json`` writes ``to_dict()``; ``.csv`` writes the hourly table;
+            ``.xlsx`` writes ``annual`` and ``hourly`` sheets (needs openpyxl).
+
+        Returns
+        -------
+        pathlib.Path
+            The file written.
+
+        Raises
+        ------
+        ValueError
+            The extension is not ``.json``, ``.csv`` or ``.xlsx``.
+        """
+        import json
+
+        path = Path(path)
+        suffix = path.suffix.lower()
+        if suffix == ".json":
+            path.write_text(json.dumps(self.to_dict(), indent=2, allow_nan=False) + "\n")
+        elif suffix == ".csv":
+            self.to_dataframe().to_csv(path)
+        elif suffix == ".xlsx":
+            pd = _pandas()
+            annual = pd.DataFrame([{"run_id": self.run_id, **self.scalars}])
+            with pd.ExcelWriter(path) as writer:
+                annual.to_excel(writer, sheet_name="annual", index=False)
+                self.to_dataframe().to_excel(writer, sheet_name="hourly")
+        else:
+            raise ValueError(f"Cannot export to {path.suffix!r}; use .json, .csv or .xlsx")
+        return path
 
     def to_dict(self):
         """Return JSON-ready data in the ``epsm.simulation_result/1`` format.
@@ -159,6 +260,14 @@ class SimulationResult:
             dict(data["units"]), dict(data["diagnostics"]), dict(data["artifacts"]),
             None if axis is None else np.array(axis, dtype="datetime64[h]"),
         )
+
+
+def _pandas():
+    try:
+        import pandas as pd
+    except ImportError as error:  # pragma: no cover - depends on the environment
+        raise ImportError("Result tables need pandas: pip install 'epsm_core[results]'") from error
+    return pd
 
 
 def _json_value(value):

@@ -19,6 +19,20 @@ for simulator in (rc, energyplus):
         print(simulator.name, readiness.missing, readiness.unsupported)
 ```
 
+The same verbs sit on the building itself:
+
+```python
+building.check("rc")                                # Readiness for RC
+result = building.run(weather="stockholm.epw", engine="rc")
+result.table()                                      # annual results, one row
+result.plot("monthly")                              # monthly heating, a Matplotlib Figure
+result.export("result.xlsx")                        # .json, .csv or .xlsx
+```
+
+Results follow the handbook's results shape: `table()`, `to_dataframe()` (one row
+per hour), `plot(kind)` and `export(path)`, plus `to_dict()`/`from_dict()` for the
+[published format](schemas.md). Tables and plots need `pip install "epsm_core[results]"`.
+
 ## The interface
 
 | Member | What it does |
