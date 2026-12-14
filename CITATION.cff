@@ -1,0 +1,20 @@
+cff-version: 1.2.0
+message: "If you use EPSM Core in your research, please cite it as below, with the version you used."
+title: "EPSM Core: physical building models and EnergyPlus simulation"
+type: software
+authors:
+  - family-names: Somanath
+    given-names: Sanjay
+    affiliation: Chalmers University of Technology
+  - family-names: Hollberg
+    given-names: Alexander
+    affiliation: Chalmers University of Technology
+repository-code: "https://github.com/SB-Chalmers/epsm_core"
+license: MIT
+abstract: "Physical building models, geometry, material quantities and EnergyPlus simulation for the EPSM platform."
+keywords:
+  - urban building energy modelling
+  - UBEM
+  - EnergyPlus
+  - building geometry
+  - material quantities
