@@ -93,16 +93,21 @@ class MaterialInventory(tuple):
 
 @dataclass(frozen=True)
 class MaterialFlows:
-    """One ordered physical intervention. Time belongs to assessment settings."""
+    """One ordered physical intervention.
+
+    ``year`` is the calendar year of the intervention when the renovation step
+    is dated, otherwise None. Assessment settings still own the study period.
+    """
 
     stage_id: str
     order: int
     installed: MaterialInventory
     removed: MaterialInventory
     retained: MaterialInventory
+    year: int | None = None
 
     def __repr__(self):
-        return bounded_summary(type(self).__name__, order=self.order,
+        return bounded_summary(type(self).__name__, order=self.order, year=self.year,
                                installed=len(self.installed), removed=len(self.removed),
                                retained=len(self.retained))
 
@@ -117,7 +122,7 @@ class MaterialFlows:
         return self.installed
 
     def to_dict(self):
-        return {"stage_id": self.stage_id, "order": self.order,
+        return {"stage_id": self.stage_id, "order": self.order, "year": self.year,
                 "installed": self.installed.to_dict(), "removed": self.removed.to_dict(),
                 "retained": self.retained.to_dict()}
 

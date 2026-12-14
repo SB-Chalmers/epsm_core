@@ -398,7 +398,27 @@ All measures in one call form a transaction: failure leaves the source unchanged
 The returned child preserves the subclass and starts with empty application result
 history. Like-for-like replacement installs new occurrences and removes old ones.
 Unchanged occurrences remain retained. Stages have IDs/order, before/after snapshots
-and material flows, without dates; assessment settings own elapsed time and horizon.
+and material flows.
+
+### Dated renovation steps
+
+Pass `year=` to give a step a calendar year. A staged package is then a sequence of
+dated building states: each stage's `after` snapshot is the building from the start
+of that year on.
+
+```python
+staged = building.renovate(replacement, year=2027)
+staged = staged.renovate(SystemOperation('replace_hvac', reference_hvac_template()),
+                         year=2035)
+assert [stage.year for stage in staged.stages] == [2027, 2035]
+assert staged.material_flows[1].year == 2035
+```
+
+Either every step of a building has a year or none has one. Years never decrease,
+and two steps may share a year. The year is kept on `RenovationStage.year`,
+`MaterialFlows.year` and in `lineage_to_dict()`, so `restore_lineage()` brings it
+back. Lineage saved before years existed restores as undated. Assessment settings
+still own the study period; LCA and LCC read each stage's year to place it.
 Catalogue prerequisites must appear in an earlier stage or earlier in the same
 bundle. Duplicate bundle IDs and incompatible measures anywhere in the selected
 path are rejected before application; recorded incompatibilities survive reload.

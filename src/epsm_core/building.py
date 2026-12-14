@@ -628,6 +628,31 @@ class BuildingSnapshot:
 
 @dataclass(frozen=True)
 class RenovationStage:
+    """One ordered renovation step and the building states before and after it.
+
+    Attributes
+    ----------
+    stage_id : str
+        Stable identity of the step.
+    order : int
+        Position of the step, counted from 1.
+    before, after : BuildingSnapshot
+        Physical states on either side of the step.
+    measure_ids : tuple of str
+        Measures applied in this step, in order.
+    material_flows : MaterialFlows
+        Installed, removed and retained material for this step.
+    incompatible_measure_ids : tuple of str
+        Measures that may not be selected in a later step.
+    quantities : tuple of MeasureQuantities
+        Resolved catalogue quantities for each measure.
+    installed_by : tuple of (str, str)
+        Pairs of installed occurrence ID and the measure that installed it.
+    year : int or None
+        Calendar year in which the step takes place, or None for an undated
+        step. A dated building state is the ``after`` snapshot from this year on.
+    """
+
     stage_id: str
     order: int
     before: BuildingSnapshot
@@ -637,10 +662,12 @@ class RenovationStage:
     incompatible_measure_ids: tuple[str, ...] = ()
     quantities: tuple[MeasureQuantities, ...] = ()
     installed_by: tuple[tuple[str, str], ...] = ()
+    year: int | None = None
 
     def __repr__(self):
         return bounded_summary(type(self).__name__, stage_id=self.stage_id,
-                               order=self.order, measures=len(self.measure_ids))
+                               order=self.order, year=self.year,
+                               measures=len(self.measure_ids))
 
     def installing_measure(self, occurrence_id):
         """Measure ID that installed an occurrence in this stage, or None if unknown."""
@@ -685,6 +712,18 @@ class AuthoringLink:
         return bounded_summary(type(self).__name__, after_stage=self.after_stage)
 
     __str__ = __repr__
+
+
+def _stage_year(year, previous):
+    """Validate a renovation step's calendar year against the earlier steps."""
+    if year is not None and (isinstance(year, bool) or not isinstance(year, int)):
+        raise ValueError("A renovation year must be a whole calendar year, such as 2027")
+    if previous and (year is None) != (previous[-1].year is None):
+        raise ValueError("Either every renovation step has a year or none has one")
+    if year is not None and previous and year < previous[-1].year:
+        raise ValueError(f"Renovation year {year} is before the previous step "
+                         f"({previous[-1].year}); steps must be in calendar order")
+    return year
 
 
 def _material_history_requirements(links):
@@ -1608,7 +1647,8 @@ class Building:
              "measure_ids": list(stage.measure_ids),
              "incompatible_measure_ids": list(stage.incompatible_measure_ids),
              "quantities": [q.to_dict() for q in stage.quantities],
-             "installed_by": dict(stage.installed_by)}
+             "installed_by": dict(stage.installed_by),
+             "year": stage.year}
             for stage in self.stages]}
 
     def restore_lineage(self, data):
@@ -1623,6 +1663,7 @@ class Building:
         for order, item in enumerate(data.get("stages", ()), 1):
             if item["order"] != order or not item["stage_id"]:
                 raise ValueError("Lineage stages require contiguous order and nonempty identities")
+            year = _stage_year(item.get("year"), stages)
             before = BuildingSnapshot.from_dict(item["before"])
             after = BuildingSnapshot.from_dict(item["after"])
             old = {q.occurrence_id: q for q in before.quantities()}
@@ -1630,7 +1671,7 @@ class Building:
             flow = MaterialFlows(item["stage_id"], order,
                 MaterialInventory(q for key, q in new.items() if key not in old),
                 MaterialInventory(q for key, q in old.items() if key not in new),
-                MaterialInventory(q for key, q in new.items() if key in old))
+                MaterialInventory(q for key, q in new.items() if key in old), year)
             installed_by = dict(item.get("installed_by", {}))
             if (not set(installed_by) <= {q.occurrence_id for q in flow.installed}
                     or not set(installed_by.values()) <= set(item["measure_ids"])):
@@ -1641,7 +1682,7 @@ class Building:
                                          tuple(item.get("incompatible_measure_ids", ())),
                                          tuple(MeasureQuantities.from_dict(q)
                                                for q in item.get("quantities", ())),
-                                         tuple(sorted(installed_by.items()))))
+                                         tuple(sorted(installed_by.items())), year))
         parent = data.get("parent_snapshot_id")
         if stages and parent != stages[-1].before.sha256:
             raise ValueError("Parent snapshot does not match the final transition")
@@ -1673,7 +1714,7 @@ class Building:
         self._parent_snapshot_id = parent
         return self
 
-    def renovate(self, *measures):
+    def renovate(self, *measures, year=None):
         """Apply a transactional ordered stage and return an independent same-type child.
 
         Measures are ``ResolvedMeasure`` records, Data ``RenovationMeasure`` records
@@ -1683,11 +1724,35 @@ class Building:
         replaced unit (a window upgrade). Unchanged component IDs survive
         additions/removals and movement in the stack. A measure's ``installations``
         are added to the building and its ``quantities`` are kept on the stage.
+
+        Parameters
+        ----------
+        *measures
+            The measures of this step, applied in order.
+        year : int, optional
+            Calendar year in which the step takes place, such as 2027. Either
+            every step of a building has a year or none has one, and years
+            never decrease from one step to the next; two steps may share a
+            year. The year is kept on the stage, its material flows and the
+            saved lineage, so assessments can place each state in time.
+
+        Returns
+        -------
+        Building
+            A new building in the renovated state; this building is unchanged.
+
+        Examples
+        --------
+        >>> staged = building.renovate(envelope, year=2027)  # doctest: +SKIP
+        >>> staged = staged.renovate(heat_pump, year=2035)  # doctest: +SKIP
+        >>> [stage.year for stage in staged.stages]  # doctest: +SKIP
+        [2027, 2035]
         """
         from .renovation_apply import APPLIERS, ResolvedMeasure
 
         if not measures:
             raise ValueError("renovate requires at least one measure")
+        year = _stage_year(year, self.stages)
         # Bare operations are labelled by their action and are not unique measures.
         named = [type(m) not in APPLIERS for m in measures]
         measures = tuple(ResolvedMeasure.of(m) for m in measures)
@@ -1736,7 +1801,8 @@ class Building:
         flows = MaterialFlows(stage_id, order,
             MaterialInventory(q for key, q in new_inventory.items() if key not in old_inventory),
             MaterialInventory(q for key, q in old_inventory.items() if key not in new_inventory),
-            MaterialInventory(q for key, q in new_inventory.items() if key in old_inventory))
+            MaterialInventory(q for key, q in new_inventory.items() if key in old_inventory),
+            year)
         incompatible = tuple(sorted({identifier for measure in measures
                                      for identifier in measure.incompatible_measure_ids}))
         quantities = tuple(m.quantities for m in measures if m.quantities is not None)
@@ -1744,7 +1810,7 @@ class Building:
                                     if key in new_inventory and key not in old_inventory))
         stage = RenovationStage(stage_id, order, before, child.snapshot(),
                                 tuple(m.measure_id for m in measures), flows, incompatible,
-                                quantities, installed_by)
+                                quantities, installed_by, year)
         child._stages = (*self.stages, stage)
         child._material_flows = (*self.material_flows, flows)
         child._parent_snapshot_id = before.sha256
