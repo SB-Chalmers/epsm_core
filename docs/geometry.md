@@ -58,6 +58,33 @@ Rotate the scene with `orientation_deg`; for other outlines, pass rings to `Foot
 
 `orientation_deg` rotates the complete scene clockwise, including context. Geographic district inputs already carry their orientation and therefore use zero additional rotation.
 
+### Footprints from GIS files and OpenStreetMap
+
+`epsm_core.gis` reads real footprints and puts them in a metric projected CRS. It needs the `gis` extra (`pip install "epsm_core[gis]"`, which adds `pyproj` and `pyogrio`).
+
+| Reader | Source |
+| --- | --- |
+| `footprints_from_geojson(source)` / `footprint_from_geojson(source, feature=0)` | GeoJSON file or mapping: FeatureCollection, Feature, Polygon or MultiPolygon |
+| `footprints_from_file(path, layer=None)` | Shapefile, GeoPackage or any other vector file GDAL reads |
+| `footprint_from_osm(way_id=..., relation_id=..., url=...)` | One OpenStreetMap building, fetched through the Overpass API |
+| `footprint_from_overpass(data, way_id=..., relation_id=...)` | A saved Overpass JSON response, offline |
+
+Each returns `GisFootprint` objects with the `polygon`, its metric `crs`, the `source_crs`, a `source` label such as `osm:way/90851303` and the source `properties` (OSM tags or attribute columns). Coordinates are not shifted to a local origin, so footprints read together stay in one frame and can be used as neighbours or party-wall partners. Lon/lat input goes to the UTM zone that contains it; pass `target_crs="EPSG:3006"` for SWEREF99 TM. Metric projected input is kept as it is. Holes and multipart footprints are kept, and OSM multipolygon relations are assembled from their outer and inner ways, including outer rings split over several ways.
+
+`footprint.geometry(storeys=..., storey_height_m=..., **options)` extrudes it into a `GeometrySpec` with `source_crs` set to the footprint's CRS. Without explicit values, the storey count comes from `building:levels`, `levels`, `floors`, `num_floors` or `storeys`, and the storey height from `storey_height_m`, `floor_height_m` or `floor_height`, or from `height`, `building:height` or `height_m` divided by the storey count. Nothing is filled in: if a value is missing, the call raises and asks for it. `footprint.height_evidence()` shows which values were chosen and from which property. Parts get `height_status="inferred"` when both values came from the source and `"assumed"` when the caller supplied one.
+
+```python
+from epsm_core.gis import footprint_from_osm, footprints_from_geojson
+
+building = footprint_from_osm(url="https://www.openstreetmap.org/way/90851303", target_crs="EPSG:3006")
+geometry = building.geometry(storey_height_m=2.8)   # storeys from building:levels
+
+block = footprints_from_geojson("block.geojson", target_crs="EPSG:3006")
+geometries = [f.geometry(storeys=4, storey_height_m=3) for f in block]
+```
+
+The OSM reader sends one request to `https://overpass-api.de/api/interpreter` with a 30 s timeout and writes nothing. Save the Overpass response and use `footprint_from_overpass` to repeat an import offline. This code moved here from `epsm_rc.gis_footprint`, which will deprecate its copy.
+
 ## Windows and attached shading
 
 `WindowLayoutSpec(mode="scaled")` places one area-scaled opening per contiguous rectangular exposure run. If scaling would make either opening edge shorter than the safe EnergyPlus limit, Core leaves that run opaque and records the reason alongside its requested and applied WWR. `mode="wwr"` solves repeated openings at the requested WWR. `mode="dimensions"` accepts window width, height and centre spacing; achieved WWR becomes an output. Infeasible requests in those explicit layout modes raise an error.

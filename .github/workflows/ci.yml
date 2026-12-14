@@ -43,7 +43,7 @@ jobs:
             print(f'{name} {version} from {wheel.name}')
         PYTHON
     - name: Install development prerequisites
-      run: python -m pip install build .ci/wheels/*.whl '.[dev,geometry]'
+      run: python -m pip install build .ci/wheels/*.whl '.[dev,geometry,gis]'
     - name: Run offline development checks
       run: |
         python -m pytest -q -m "not energyplus"
