@@ -134,7 +134,7 @@ def validate_facade_references(geometry, facade, report=None):
         return
     if report is None:
         _, report = prepared_footprints(geometry)
-    references = (*facade.overrides, *facade.balconies)
+    references = (*facade.overrides, *facade.balconies, *facade.measured_windows)
     referenced = {item.facade_id.split(".r")[0] for item in references}
     if any(part["changed"] and part["part_id"] in referenced for part in report["parts"]):
         raise ValueError(
