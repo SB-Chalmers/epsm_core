@@ -51,13 +51,22 @@
   rejects the run as invalid geometry. Window placement now omits panes below 0.0011 m²
   and reports why in the facade's `opening_suppression_reason`, so one sliver no longer
   rejects the whole building. Larger windows are unchanged. (#147, epsm#63)
-
-## Fixed
-
 - **Measured windows in the physical inventory.** `Building.elements` and `quantities()`
   now use the measured window area on facade storeys that have measured windows, instead
   of the generated WWR layout, so wall and glazing quantities match the thermal model.
   (#152)
+
+## Changed
+
+- **EPW files are read by smhi2epw.** `Weather.from_epw`, `climate_from_epw` and
+  `validate_epw_calendar` now use the shared EPSM reader, `smhi2epw.read_epw` and
+  `read_epw_header`, instead of Core's own parser. smhi2epw becomes a dependency (it brings pandas, pvlib and
+  requests). Location, declared year, calendar checks and returned values are unchanged on
+  the 22 EnergyPlus, RC and smhi2epw weather files we compared. Two things differ: error
+  messages now use smhi2epw's wording (for example `EPW column 'dry_bulb' is missing`),
+  and malformed header lines, inconsistent minutes or a dew point above the dry-bulb
+  temperature are now rejected. Needs the smhi2epw release with stream reading
+  (SB-Chalmers/smhi2epw#34); the dependency floor is raised at the release. (#135)
 
 # Core 0.11.0 — fewer rejected runs, new footprints and a release capabilities file (1 December 2026)
 

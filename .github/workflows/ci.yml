@@ -42,8 +42,9 @@ jobs:
             assert supported[name]['revision'] == released[name]['revision'], (name, 'release built from another revision')
             print(f'{name} {version} from {wheel.name}')
         PYTHON
+    # smhi2epw's shared EPW reader is not on PyPI until the next release.
     - name: Install development prerequisites
-      run: python -m pip install build .ci/wheels/*.whl '.[dev,geometry,gis]'
+      run: python -m pip install build .ci/wheels/*.whl 'smhi2epw @ git+https://github.com/SB-Chalmers/smhi2epw@dev' '.[dev,geometry,gis]'
     - name: Run offline development checks
       run: |
         python -m pytest -q -m "not energyplus"

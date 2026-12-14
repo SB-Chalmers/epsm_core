@@ -35,8 +35,6 @@ Example::
 import csv
 import hashlib
 import json
-import math
-from contextlib import nullcontext
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import IO
@@ -166,24 +164,18 @@ def _validate_metadata_keys(value):
 
 def _declared_amy_year(path):
     """Read an unambiguous full-year AMY period without interpreting TMY rows."""
-    with Path(path).open(encoding="utf-8-sig") as stream:
-        reader = csv.reader(stream)
-        headers = [next(reader, []) for _ in range(8)]
-    period = headers[7]
-    if len(period) != 7 or period[:3] != ["DATA PERIODS", "1", "1"]:
-        return None
-    start, end = period[5].split("/"), period[6].split("/")
-    if len(start) != 3 or len(end) != 3:
-        return None
+    return _header(path).declared_year
+
+
+def _header(path):
+    """Parse the eight EPW header lines with the shared smhi2epw reader."""
+    from smhi2epw import read_epw_header
+    from smhi2epw.errors import Smhi2EpwError
+
     try:
-        start_month, start_day, start_year = map(int, start)
-        end_month, end_day, end_year = map(int, end)
-    except ValueError:
-        return None
-    if ((start_month, start_day) == (1, 1) and (end_month, end_day) == (12, 31)
-            and start_year == end_year):
-        return start_year
-    return None
+        return read_epw_header(path)
+    except Smhi2EpwError as error:
+        raise ValueError(str(error)) from error
 
 
 def file_sha256(path):
@@ -248,12 +240,13 @@ def climate_from_epw(path, *, calendar_year=2023):
     Raises
     ------
     ValueError
-        Rejected conditions: Missing EPW LOCATION header.
+        Rejected conditions: missing or malformed EPW header lines.
 
     Notes
     -----
-    Only the LOCATION header is parsed here. A complete hourly calendar is checked
-    separately by validate_epw_calendar before simulation.
+    Only the eight header lines are parsed here, by ``smhi2epw.read_epw_header``.
+    A complete hourly calendar is checked separately by validate_epw_calendar
+    before simulation.
 
     Examples
     --------
@@ -268,17 +261,14 @@ def climate_from_epw(path, *, calendar_year=2023):
 
     # 1. Read EPW location metadata and bind it to the file's checksum.
     path = Path(path).resolve()
-    with path.open(encoding="utf-8-sig") as stream:
-        row = next(csv.reader(stream))
-    if row[0] != "LOCATION":
-        raise ValueError("Missing EPW LOCATION header")
+    location = _header(path).location
     return ClimateSpec(
         epw_path=str(path),
         weather_sha256=file_sha256(path),
-        latitude_deg=float(row[6]),
-        longitude_deg=float(row[7]),
-        time_zone_hours=float(row[8]),
-        elevation_m=float(row[9]),
+        latitude_deg=location.latitude,
+        longitude_deg=location.longitude,
+        time_zone_hours=location.time_zone,
+        elevation_m=location.elevation,
         calendar_year=calendar_year,
     )
 
@@ -339,13 +329,17 @@ def validate_epw_calendar(path: str | Path | IO[str], year: int) -> dict:
     Raises
     ------
     ValueError
-        Rejected conditions: Malformed EPW hourly row; EPW must contain hourly interval-
-        ending records (1–24, minute 0 or 60).
+        Rejected conditions: malformed headers or hourly rows; rows that are not
+        hourly interval-ending records (1–24, minute 0 or 60); values out of their
+        physical range; a missing value in a field EnergyPlus needs; a calendar that
+        does not cover ``year`` hour by hour.
 
     Notes
     -----
-    TMY source years are ignored. Month/day/hour order must match the target calendar
-    exactly; EPW hours are 1-24 and minutes may be 0 or 60.
+    Reading and validation use the shared EPSM reader, ``smhi2epw.read_epw`` with
+    ``require=ENERGYPLUS_REQUIRED_FIELDS``. TMY source years are ignored. Month/day/hour
+    order must match the target calendar exactly; EPW hours are 1-24 and minutes may be
+    0 or 60, used consistently.
 
     Examples
     --------
@@ -358,52 +352,17 @@ def validate_epw_calendar(path: str | Path | IO[str], year: int) -> dict:
         calendar = validate_epw_calendar("data/weather/local.epw", 2023)
     """
     # 1. Require exactly one EPW interval for every hour of the chosen year.
-    from datetime import datetime, timedelta
+    from smhi2epw import ENERGYPLUS_REQUIRED_FIELDS, read_epw
+    from smhi2epw.errors import Smhi2EpwError
 
-    selected = nullcontext(path) if hasattr(path, "read") else Path(path).open(encoding="utf-8-sig")
-    with selected as stream:
-        reader = csv.reader(stream)
-        headers = [next(reader) for _ in range(8)]
-        axis = []
-        for row_number, row in enumerate(reader, 9):
-            if len(row) < 35:
-                raise ValueError("Malformed EPW hourly row")
-            # Required physical inputs cannot use EPW missing-value sentinels.
-            # Other optional EPW fields retain their documented engine handling.
-            for column, name, lower, upper in (
-                (6, "dry bulb", -70, 70),
-                (7, "dew point", -70, 70),
-                (8, "relative humidity", 0, 110),
-                (9, "pressure", 31000, 120000),
-                (14, "direct normal solar", 0, 9998),
-                (15, "diffuse solar", 0, 9998),
-                (20, "wind direction", 0, 360),
-                (21, "wind speed", 0, 40),
-            ):
-                try:
-                    value = float(row[column])
-                except ValueError as error:
-                    raise ValueError(f"Invalid EPW {name} at row {row_number}") from error
-                if not math.isfinite(value) or not lower <= value <= upper:
-                    raise ValueError(
-                        f"Missing or invalid EPW {name} at row {row_number}: {row[column]}"
-                    )
-            month, day, hour, minute = map(int, row[1:5])
-            if not 1 <= hour <= 24 or minute not in (0, 60):
-                raise ValueError(
-                    "EPW must contain hourly interval-ending records (1–24, minute 0 or 60)"
-                )
-            axis.append(datetime(year, month, day) + timedelta(hours=hour - 1))
-    import numpy as np
-
-    expected = hourly_axis(year)
-    if not np.array_equal(np.array(axis, dtype="datetime64[h]"), expected):
-        raise ValueError(
-            f"EPW calendar does not cover {year} exactly ({len(expected)} hourly records)"
-        )
+    try:
+        frame = read_epw(path, calendar_year=year, require=ENERGYPLUS_REQUIRED_FIELDS)
+    except Smhi2EpwError as error:
+        raise ValueError(str(error)) from error
+    headers = list(csv.reader(frame.attrs["header"]))
     return dict(
         calendar_year=year,
-        hour_count=len(axis),
+        hour_count=len(frame),
         time_basis="local_standard_time",
         leap_header=headers[4],
         data_periods=headers[7],

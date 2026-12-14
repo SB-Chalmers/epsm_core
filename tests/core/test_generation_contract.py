@@ -180,6 +180,6 @@ def test_weather_missing_required_field_fails_without_substitution(synthetic_wea
     path = tmp_path / "missing-weather.epw"
     path.write_text("\n".join(lines) + "\n")
     original = path.read_bytes()
-    with pytest.raises(ValueError, match="dry bulb"):
+    with pytest.raises(ValueError, match="dry_bulb"):
         validate_epw_calendar(path, 2023)
     assert path.read_bytes() == original
