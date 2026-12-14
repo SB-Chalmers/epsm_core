@@ -2,7 +2,8 @@
 
 Core owns physical geometry, installed constructions and the corresponding
 EnergyPlus inputs. RC reduces that same resolved building under its explicitly
-selected policy. Neither package infers renovation history, occupied roof rooms,
+selected policy. Neither package infers renovation history, occupied roof rooms (a conditioned
+attic is always an explicit choice),
 basement conditioning or attic ventilation from a roof outline.
 
 Run the small [physical authoring notebook](../examples/roofs_and_basements.ipynb)
@@ -92,6 +93,32 @@ model. Explicit party contacts above a pitched part's eave remain unsupported
 because replacing its gable shell does not yet clip those contacts. Ordinary
 main-wall contacts up to the eave remain adiabatic and window-free. Hip roofs
 require the pinned optional `geometry` dependency.
+
+## Conditioned attics
+
+`RoofSpec(shape="gable"|"hip"|"mono_pitch", topology="conditioned_attic")` makes the
+space under a pitched roof a heated room (a converted loft) instead of a cold attic.
+The roof shell and gable walls are generated exactly as for a cold attic, so coverage,
+sloped area, volume and the edge checks are the same; only the thermal topology changes:
+
+| | Cold attic | Conditioned attic |
+| --- | --- | --- |
+| Attic zone | unconditioned | conditioned, with the building's operation and HVAC |
+| Floor between top storey and attic | insulated ceiling (`top`; physical `TOP_FLOOR`) | `intermediate_floor` (physical `INTERMEDIATE_FLOOR` named `<part>.floor.<z>`) |
+| Roof shell | weather shell (`weather_shell`) | insulated roof (`top`; physical `ROOF`) |
+| Gable walls | weather shell | exterior walls (`wall`; physical `EXT_WALL`) |
+
+With per-storey zoning the attic is its own zone. With whole-building zoning it joins the
+storeys below, its floor becomes an internal slab like the other storeys, and the zone
+volume uses the actual shell volume. `GeometrySpec.conditioned_floor_area_m2` counts the
+full attic floor (the footprint); it does not deduct low-headroom areas near the eaves, so
+reduce `load_reference_area_m2` if your area convention excludes them.
+`conditioned_volume_m3` adds the shell volume.
+
+A flat roof cannot take a conditioned attic: model a heated top storey as another
+storey. Unconditioned attic exchange (`unconditioned_exchange` with `zone_kind="attic"`)
+does not apply to a conditioned attic. epsm_rc does not model conditioned attics yet, and
+`Building.readiness(engine="epsm_rc")` says so.
 
 ## Full-footprint basements
 

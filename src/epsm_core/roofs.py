@@ -624,6 +624,8 @@ def apply_roofs(spec, polygons, graph):
         if not old:
             raise ValueError("Pitched roof has no attic cell")
         zone = old[0].zone
+        # A conditioned attic's roof and gable walls are its insulated envelope.
+        heated = roof.topology == "conditioned_attic" and part.conditioned
         base = part.storey_elevations_m[-1]
         faces = roof_faces(polygon, roof, base, spec.geometry.orientation_deg)
         faces, lifted = _lift_sliver_attic_walls(faces, polygon, part.identifier, base)
@@ -701,7 +703,7 @@ def apply_roofs(spec, polygons, graph):
                     zone,
                     graph.vertex_pool.ring(v),
                     kind,
-                    "weather_shell",
+                    shell_role,
                     "Outdoors",
                     part_id=part.identifier,
                     facade_id=fid,
@@ -712,9 +714,11 @@ def apply_roofs(spec, polygons, graph):
             )
 
         for i, v in enumerate(faces):
+            shell_role = "top" if heated else "weather_shell"
             add(v, "Roof", i)
         # 3. Close gable/edge walls from ridge and boundary nodes (see _attic_walls).
         for wi, (fid, v) in enumerate(_attic_walls(faces, polygon, part.identifier, base)):
+            shell_role = "wall" if heated else "weather_shell"
             add(v, "Wall", wi, fid)
         # 4. Integrate triangular heights to update actual attic volume rather than the
         # placeholder extrusion.
@@ -723,8 +727,17 @@ def apply_roofs(spec, polygons, graph):
             for v in faces
         )
         data = graph.zones[zone]
-        # A pitched part uses its own attic zone, including in whole-building mode.
-        data["volume_m3"] = volume
-        data["elevations_m"] = [base, max(z for face in faces for _, _, z in face)]
+        ridge = max(z for face in faces for _, _, z in face)
+        if heated:
+            # A conditioned attic may share its zone with the storeys below (whole-building
+            # zoning): swap only the provisional attic extrusion for the actual shell volume.
+            data["volume_m3"] += volume - polygon.area * roof.attic_height_m
+            provisional = base + roof.attic_height_m
+            data["elevations_m"] = sorted(
+                {e for e in data["elevations_m"] if abs(e - provisional) > 1e-9} | {ridge})
+        else:
+            # A cold attic always has its own zone, including in whole-building mode.
+            data["volume_m3"] = volume
+            data["elevations_m"] = [base, ridge]
         data["roof_shape"] = roof.shape
     return graph

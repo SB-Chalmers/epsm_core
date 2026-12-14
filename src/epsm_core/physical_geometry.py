@@ -144,16 +144,21 @@ def physical_elements(geometry, facade, construction_set):
             add(f"{part.identifier}.floor.{elevation:g}", Role.INTERMEDIATE_FLOOR,
                 area, part_id=part.identifier, elevation_m=elevation)
         roof = part.roof or geometry.roof
-        add(f"{part.identifier}.top", Role.TOP_FLOOR, area, part_id=part.identifier,
-            elevation_m=part.storey_elevations_m[-1],
-            boundary="Internal" if roof.topology == "cold_attic" else "Outdoors")
+        if roof.topology == "conditioned_attic" and part.conditioned:
+            # The attic is an occupied room; its insulated envelope is the roof shell.
+            top = part.storey_elevations_m[-1]
+            add(f"{part.identifier}.floor.{top:g}", Role.INTERMEDIATE_FLOOR, area,
+                part_id=part.identifier, elevation_m=top)
+        else:
+            add(f"{part.identifier}.top", Role.TOP_FLOOR, area, part_id=part.identifier,
+                elevation_m=part.storey_elevations_m[-1],
+                boundary="Internal" if roof.has_attic else "Outdoors")
     polygons = [part.footprint.polygon for part in geometry.parts]
     shared = bool(geometry.party_walls) or any(
         a.boundary.intersection(b.boundary).length > 1e-8
         for i, a in enumerate(polygons) for b in polygons[i + 1:])
-    cold_attic = any((part.roof or geometry.roof).topology == "cold_attic"
-                     for part in geometry.parts)
-    if (shared or cold_attic) and not geometry_limitations(geometry):
+    attic = any((part.roof or geometry.roof).has_attic for part in geometry.parts)
+    if (shared or attic) and not geometry_limitations(geometry):
         from .specs import FacadeSpec, GlazingSpec
 
         # A temporary zero-opening view supplies no installed glazing and does

@@ -116,7 +116,7 @@ class DistrictPlan(Spec):
                     for face in roof_faces(polygon, roof, top, building.geometry.orientation_deg)
                     for v in face
                 )
-            elif roof.topology == "cold_attic":
+            elif roof.has_attic:
                 top += roof.attic_height_m
             yield ContextBuilding(
                 identifier=building.identifier + ":" + part.identifier,

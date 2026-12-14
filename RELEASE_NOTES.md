@@ -15,6 +15,13 @@
   `restore_lineage()` keep it. Steps are either all dated or all undated, and years
   never decrease. Undated steps and older saved lineage work as before. See
   [dated renovation steps](docs/physical-building.md#dated-renovation-steps). (#124)
+- **Conditioned attics.** `RoofSpec(topology="conditioned_attic")` on a pitched roof makes
+  the attic a heated room: its roof shell is the insulated `top` envelope, gable walls are
+  exterior walls, and the floor below it is an intermediate floor (also in the physical
+  inventory). Per-storey zoning gives it its own zone; whole-building zoning merges it
+  with the storeys below using the actual shell volume. Conditioned floor area and volume
+  include it. Cold attics give the same epJSON as before. epsm_rc does not model it yet.
+  See [conditioned attics](docs/roofs-and-basements.md#conditioned-attics). (#130)
 - **Measured windows.** `FacadeSpec.measured_windows` takes `MeasuredWindow` polygons in
   facade coordinates (distance along the facade, height above the storey floor) and uses
   them instead of the generated layout on their facade storey. Non-rectangular windows
