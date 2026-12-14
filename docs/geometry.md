@@ -10,7 +10,7 @@ EPSM creates procedural energy-model geometry from metric footprints, known heig
 | Basement | Full-footprint basement, conditioned or unconditioned; explicit boundary constructions |
 | Windows | Scaled openings; repeated openings from WWR or dimensions; facade/storey overrides; measured window polygons |
 | Attached shading | Reveal fins, window or continuous overhangs, open balconies and screens |
-| Roof | Flat, mono-pitch, gable and hip; pitched roofs use cold attics |
+| Roof | Flat, mono-pitch, gable and hip; pitched roofs use cold or conditioned attics |
 | Whole-building zoning | One zone per connected compatible volume |
 | Per-storey zoning | Default; separate part/storey zones |
 | Perimeter/core zoning | Exposed-facade strips plus remaining cores; explicit configurable depth |
@@ -19,7 +19,7 @@ EPSM creates procedural energy-model geometry from metric footprints, known heig
 | Synthetic context | Rural, low-rise dense and high-rise dense illustrative scenarios |
 | Inspection | Facade catalog and geometry-only preview, independent of EnergyPlus |
 
-Supplied floorplans, BIM import, terrain steps, arbitrary overlapping solids, partial foundations, occupied pitched rooms, intersecting roof unions, dormers, enclosed balconies and vegetation are outside this release. Touching parts with pitched roofs remain unsupported; combine compatible footprints upstream or use separated parts.
+Supplied floorplans, BIM import, terrain steps, arbitrary overlapping solids, partial foundations, intersecting roof unions, dormers, enclosed balconies and vegetation are outside this release. Touching parts with pitched roofs remain unsupported; combine compatible footprints upstream or use separated parts.
 
 ## Footprints and facade identity
 

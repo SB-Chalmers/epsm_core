@@ -493,10 +493,11 @@ def building_cells(spec, polygons, partitions=None):
                         )
                     )
         roof = geometry.roof_for(part)
-        if roof.topology == "cold_attic":
+        if roof.has_attic:
             top = part.storey_elevations_m[-1]
+            heated = roof.topology == "conditioned_attic" and part.conditioned
             add_cell(
-                Cell(part, polygon, top, top + roof.attic_height_m, False, "attic", part.floors)
+                Cell(part, polygon, top, top + roof.attic_height_m, heated, "attic", part.floors)
             )
     return cells
 
@@ -758,7 +759,7 @@ def build_surface_graph(spec, polygons):
                     p.identifier: p.storey_elevations_m[-1]
                     + (
                         geometry.roof_for(p).attic_height_m
-                        if geometry.roof_for(p).topology == "cold_attic"
+                        if geometry.roof_for(p).has_attic
                         else 0
                     )
                     for p in geometry.parts
@@ -1104,7 +1105,7 @@ def graph_from_cells(spec, polygons, cells):
                 patch for p in polygon_components(contact) for patch in horizontal_patches(p)
             ]
             if lower.zone == upper.zone:
-                if upper.kind == "main" and lower.zone_kind != "stairwell":
+                if upper.kind in ("main", "attic") and lower.zone_kind != "stairwell":
                     masses.append(
                         dict(
                             name=f"{lower.identifier}_{upper.identifier}_slab",
@@ -1117,7 +1118,10 @@ def graph_from_cells(spec, polygons, cells):
                         )
                     )
                 continue
-            role = "top" if "attic" in (lower.kind, upper.kind) else "intermediate_floor"
+            # A conditioned attic is an occupied room: its floor is an intermediate floor.
+            heated_attic = lower.conditioned and upper.conditioned
+            role = ("top" if "attic" in (lower.kind, upper.kind) and not heated_attic
+                    else "intermediate_floor")
             if "basement" in (lower.kind, upper.kind) and lower.conditioned != upper.conditioned:
                 role = "basement_ceiling"
             for pi, patch in enumerate(patches):
@@ -1142,7 +1146,8 @@ def graph_from_cells(spec, polygons, cells):
             ]
             for pi, patch in enumerate(patches):
                 boundary = "Outdoors" if up else "Ground"
-                role = ("weather_shell" if cell.kind == "attic" else "top") if up else "ground"
+                cold = cell.kind == "attic" and not cell.conditioned
+                role = ("weather_shell" if cold else "top") if up else "ground"
                 if not cell.conditioned and role in ("top", "ground"):
                     role = "unconditioned_" + role
                 add(
@@ -1205,7 +1210,7 @@ def graph_from_cells(spec, polygons, cells):
                                 vertices=[wall_vertices(start, end, bottom, top)],
                             ))
                         continue
-                    role = "weather_shell" if cell.kind == "attic" else "wall"
+                    role = "weather_shell" if cell.kind == "attic" and not cell.conditioned else "wall"
                     boundary = "Outdoors"
                     is_party_contact = fid in party_regions and any(
                         x0 - GRID <= facade_lines[fid].project(midpoint) <= x1 + GRID

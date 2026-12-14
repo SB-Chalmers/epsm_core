@@ -1424,6 +1424,9 @@ class Building:
                     unsupported.append("epsm_rc requires conditioned above-grade parts")
                 if self.geometry.basement_depth_m and not self.geometry.basement_conditioned:
                     unsupported.append("epsm_rc cannot aggregate an unconditioned basement")
+                if any(self.geometry.roof_for(p).topology == "conditioned_attic"
+                       for p in self.geometry.parts):
+                    unsupported.append("epsm_rc does not model conditioned attics yet")
                 if self.context.buildings and rc_context_shading is None:
                     rc_context_shading = _installed_rc_at_least((0, 8, 3))
                 if self.context.buildings and not rc_context_shading:

@@ -840,9 +840,11 @@ class RoofSpec(Spec):
     direction_deg : Annotated[float, Field(ge=0, lt=360)] | None
         Ridge azimuth for gables or upslope azimuth for mono-pitch; None infers the dominant
         plan direction. At least 0. Less than 360. Default: ``None``.
-    topology : Literal['compact', 'cold_attic'] | None
-        Thermal or airflow topology selected from the annotated supported values.  Default:
-        ``None``.
+    topology : Literal['compact', 'cold_attic', 'conditioned_attic'] | None
+        Thermal topology: ``compact`` (insulated roof directly over the top storey),
+        ``cold_attic`` (unconditioned attic above an insulated ceiling) or
+        ``conditioned_attic`` (heated room under an insulated pitched roof). Default:
+        ``None`` (compact for flat roofs, cold_attic for pitched ones).
     attic_height_m : Positive
         Provisional flat attic extrusion height in metres; pitched generation computes its
         actual shell volume. Strictly positive when supplied. Default: ``1.5``.
@@ -872,7 +874,7 @@ class RoofSpec(Spec):
     pitch_deg: Annotated[float, Field(gt=0, lt=80)] | None = None
     direction_deg: Annotated[float, Field(ge=0, lt=360)] | None = None
 
-    topology: Literal["compact", "cold_attic"] | None = None
+    topology: Literal["compact", "cold_attic", "conditioned_attic"] | None = None
     attic_height_m: Positive = 1.5
 
     @model_validator(mode="after")
@@ -911,11 +913,20 @@ class RoofSpec(Spec):
             object.__setattr__(
                 self, "topology", "compact" if self.shape == "flat" else "cold_attic"
             )
-        if self.shape != "flat" and self.topology != "cold_attic":
-            raise ValueError("Pitched roofs require cold_attic topology")
+        if self.shape != "flat" and self.topology == "compact":
+            raise ValueError("Pitched roofs require cold_attic or conditioned_attic topology")
+        if self.shape == "flat" and self.topology == "conditioned_attic":
+            raise ValueError(
+                "A conditioned attic needs a pitched roof; model a heated flat-roof top "
+                "storey as an extra storey")
         if self.shape == "flat" and (self.pitch_deg is not None or self.direction_deg is not None):
             raise ValueError("Flat roofs do not accept pitch or direction")
         return self
+
+    @property
+    def has_attic(self) -> bool:
+        """Whether the roof encloses an attic cell (cold or conditioned)."""
+        return self.topology in ("cold_attic", "conditioned_attic")
 
     @property
     def pitch(self):
@@ -1824,9 +1835,14 @@ class GeometrySpec(Spec):
         """
 
         return sum(
-            f.area_m2 * (p.floors * p.conditioned + int(self.basement_conditioned))
+            f.area_m2 * (p.floors * p.conditioned + int(self.basement_conditioned)
+                         + int(self._heated_attic(p)))
             for p, f in zip(self.parts, self.footprints)
         )
+
+    def _heated_attic(self, part):
+        """Whether a part has a conditioned attic room under its pitched roof."""
+        return part.conditioned and self.roof_for(part).topology == "conditioned_attic"
 
     @property
     def conditioned_volume_m3(self):
@@ -1856,7 +1872,7 @@ class GeometrySpec(Spec):
         """
 
         # 1. Compute conditioned extrusion volume from footprint areas and heights.
-        return sum(
+        volume = sum(
             f.area_m2
             * (
                 p.storey_elevations_m[-1] * p.conditioned
@@ -1864,6 +1880,22 @@ class GeometrySpec(Spec):
             )
             for p, f in zip(self.parts, self.footprints)
         )
+        if any(self._heated_attic(p) for p in self.parts):
+            from shapely.geometry import Polygon as _Polygon
+
+            from ..geometry import local_polygons
+            from ..roofs import roof_faces
+
+            polygons, _ = local_polygons(self)
+            for part, polygon in zip(self.parts, polygons):
+                if self._heated_attic(part):
+                    base = part.storey_elevations_m[-1]
+                    volume += sum(
+                        _Polygon([(x, y) for x, y, _ in v]).area * sum(z - base for *_, z in v) / 3
+                        for v in roof_faces(polygon, self.roof_for(part), base,
+                                            self.orientation_deg)
+                    )
+        return volume
 
     def roof_for(self, part: BuildingPart) -> RoofSpec:
         """Select a part-specific roof or the shared geometry default.
