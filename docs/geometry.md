@@ -23,7 +23,7 @@ Supplied floorplans, BIM import, terrain steps, arbitrary overlapping solids, pa
 
 ## Footprints and facade identity
 
-Input coordinates must already be metric. `source_crs` records their source; it does not reproject them. Preparation is explicit through `prepare_geometry`; construction does not silently repair or replace the outline. Holes and disconnected components are preserved.
+Input coordinates must already be metric. `source_crs` records their source; it does not reproject them. `facade_offset_m` and `wall_offset_m` move the facades inward from the supplied outline; see [facade and wall offsets](#facade-and-wall-offsets). Preparation is explicit through `prepare_geometry`; construction does not silently repair or replace the outline. Holes and disconnected components are preserved.
 
 ### Parametric footprints
 
@@ -57,6 +57,19 @@ Rotate the scene with `orientation_deg`; for other outlines, pass rings to `Foot
 `geometry.facades()` returns original facade IDs, endpoints, lengths, outward azimuths and storeys. IDs follow canonical part/ring/edge identities. Use those IDs in `FacadeOverride` and `BalconySpec`; unknown IDs or storeys are rejected. The catalog describes original part boundaries; shared/party surfaces receive no external windows.
 
 `orientation_deg` rotates the complete scene clockwise, including context. Geographic district inputs already carry their orientation and therefore use zero additional rotation.
+
+### Facade and wall offsets
+
+Two `GeometrySpec` fields move the facades inward from the supplied outline:
+
+| Field | Meaning |
+| --- | --- |
+| `facade_offset_m` | How far the outer face of the facade lies inside the outline. Use it for roof-edge outlines (`outline_kind="roof_edge_proxy"`), where the eaves overhang the walls. |
+| `wall_offset_m` | A further inward move from the outer face to the plane the thermal model uses, for example half the wall thickness to model at wall centre lines. |
+
+Both default to 0 and are applied together as one inset of `facade_offset_m + wall_offset_m`. Each exposed edge moves parallel to itself and its neighbours are re-intersected, so every ring keeps its vertices in the same order and every facade keeps its ID: overrides, balconies and measured windows still apply. `geometry.footprints`, `geometry.facades()`, floor areas, volumes, the thermal model and the physical inventory all use the inset footprints; `part.footprint` stays the supplied outline.
+
+Edges that touch another part of the same building, and edges with a party wall, do not move, so contacts stay closed. Core rejects, naming the part and facade, an inset that would collapse or reverse an edge, make the footprint invalid, or move two collinear neighbouring edges by different amounts (split a facade where it meets another part only partly). The amounts used and the facades kept in place are in the footprint report under `offsets`. Zero offsets are not written when a geometry is serialised, so existing geometry keeps its JSON and hashes.
 
 ### Footprints from GIS files and OpenStreetMap
 

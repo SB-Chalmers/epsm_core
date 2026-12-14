@@ -33,6 +33,13 @@
   occurrence still installed, with the stage and measure that installed it, for
   end-of-life accounting (`after_stage=` for an earlier state). Removed material stays
   in each stage's `material_flows.removed` (#132).
+- **Facade and wall offsets.** `GeometrySpec.facade_offset_m` (outer face of the facade
+  inside the supplied outline, for roof-edge outlines) and `wall_offset_m` (thermal plane
+  further inside, such as half the wall thickness) inset every exposed edge while keeping
+  facade IDs. Shared part contacts and party walls stay in place. Footprints, facades,
+  areas, the thermal model and the physical inventory use the inset; zero offsets are
+  not serialised, so existing geometry keeps its JSON and hashes. See
+  [facade and wall offsets](docs/geometry.md#facade-and-wall-offsets). (#129)
 - **Measured windows.** `FacadeSpec.measured_windows` takes `MeasuredWindow` polygons in
   facade coordinates (distance along the facade, height above the storey floor) and uses
   them instead of the generated layout on their facade storey. Non-rectangular windows
