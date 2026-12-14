@@ -151,7 +151,8 @@ class Equipment:
 class Installation:
     """One installed product outside the layered envelope, such as ductwork or glazing.
 
-    ``quantity`` is in ``unit`` (item, m or m2). Mass is stated, never inferred;
+    ``quantity`` is in ``unit`` (item, m, m2, or kW of rated capacity for heat
+    generators). Mass is stated, never inferred;
     ``host_element_ids`` name the physical elements the product is fitted to.
     """
 
@@ -169,8 +170,8 @@ class Installation:
     def __post_init__(self):
         if not self.identifier or not self.product_id or not self.occurrence_id:
             raise ValueError("Installations require identities")
-        if self.unit not in {"item", "m", "m2"}:
-            raise ValueError("Installation unit must be item, m or m2")
+        if self.unit not in {"item", "m", "m2", "kW"}:
+            raise ValueError("Installation unit must be item, m, m2 or kW")
         if not math.isfinite(self.quantity) or self.quantity <= 0:
             raise ValueError("Installation quantity must be finite and positive")
         if self.mass_kg is not None and (not math.isfinite(self.mass_kg) or self.mass_kg < 0):
