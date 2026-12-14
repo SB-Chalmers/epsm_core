@@ -2,6 +2,12 @@
 
 ## New
 
+- **Dated renovation steps.** `building.renovate(*measures, year=2027)` gives a step a
+  calendar year, so a staged package is a sequence of dated building states. The year
+  is on `RenovationStage.year` and `MaterialFlows.year`, and `lineage_to_dict()` /
+  `restore_lineage()` keep it. Steps are either all dated or all undated, and years
+  never decrease. Undated steps and older saved lineage work as before. See
+  [dated renovation steps](docs/physical-building.md#dated-renovation-steps). (#124)
 - **Measured windows.** `FacadeSpec.measured_windows` takes `MeasuredWindow` polygons in
   facade coordinates (distance along the facade, height above the storey floor) and uses
   them instead of the generated layout on their facade storey. Non-rectangular windows
