@@ -8,6 +8,16 @@
   The EnergyPlus runner now calls it, and EnergyPlus results are unchanged (checked hour
   by hour against the previous runner). Reduced engines such as epsm_rc call the same
   function, so PV stays a single SAM PVWatts implementation. (#125)
+- **Footprints from GIS files and OpenStreetMap.** `epsm_core.gis` reads GeoJSON,
+  shapefiles, GeoPackages and other GDAL vector files, OpenStreetMap ways and
+  multipolygon relations (through Overpass) and saved Overpass responses. Each
+  footprint is projected into a metric CRS (UTM by default, or `target_crs`), keeps
+  holes, parts and source properties, and `GisFootprint.geometry()` extrudes it with
+  storey count and height taken from the caller or from source tags, never filled in.
+  New optional extra `gis` (`pyproj`, `pyogrio`). The code comes from
+  `epsm_rc.gis_footprint`, which can now deprecate its copy; unlike that copy it keeps
+  real projected coordinates, and assembles relations with courtyards and split outer
+  rings. See [geometry](docs/geometry.md#footprints-from-gis-files-and-openstreetmap). (#133)
 
 # Core 0.11.0 — fewer rejected runs, new footprints and a release capabilities file (1 December 2026)
 
