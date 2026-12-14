@@ -16,6 +16,20 @@
   The EnergyPlus runner now calls it, and EnergyPlus results are unchanged (checked hour
   by hour against the previous runner). Reduced engines such as epsm_rc call the same
   function, so PV stays a single SAM PVWatts implementation. (#125)
+- **Heat-pump renovation.** `apply_candidates(building, heat_pump,
+  design_outdoor_temperature_c=...)` applies epsm_data's `install_heat_pump` candidates.
+  The measure replaces only the heating delivery (carrier and seasonal COP), so airflow
+  and PV stay as they are, and both engines pick up the new generator through
+  `apply_delivery`. The unit is sized from the steady design heat load, following the
+  structure of EN 12831-1: U times area over the envelope (ground elements at half the
+  temperature difference, plus the declared thermal-bridge allowance), ventilation after
+  heat recovery, infiltration and natural exchange, multiplied by the gap between the
+  highest heating setpoint and the design outdoor temperature (the site's DVUT). The
+  stage reports `heating_capacity_kw` and the conductances behind it, and the heat pump
+  is installed as a product per kW. Buildings without heating delivery, with an
+  exhaust-air heat pump, or with a carrier the measure does not replace get a clear
+  error, as does a missing design temperature. Installations now accept the unit `kW`.
+  Needs the epsm_data release with the heat-pump measure. (#146)
 - **Footprints from GIS files and OpenStreetMap.** `epsm_core.gis` reads GeoJSON,
   shapefiles, GeoPackages and other GDAL vector files, OpenStreetMap ways and
   multipolygon relations (through Overpass) and saved Overpass responses. Each
