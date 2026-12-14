@@ -1,3 +1,14 @@
+# Unreleased
+
+## New
+
+- **One delivery and PV step for every engine.** `epsm_core.apply_delivery(spec,
+  space_heating_kwh=..., dhw_kwh=..., exhaust_temperature_c=..., reference_area_m2=...,
+  airflows=...)` returns the FVP, space-heat delivery and PVWatts hourly arrays in kWh.
+  The EnergyPlus runner now calls it, and EnergyPlus results are unchanged (checked hour
+  by hour against the previous runner). Reduced engines such as epsm_rc call the same
+  function, so PV stays a single SAM PVWatts implementation. (#125)
+
 # Core 0.11.0 — fewer rejected runs, new footprints and a release capabilities file (1 December 2026)
 
 0.10.3 was prepared but never released; its changes ship here. Most runs that Core

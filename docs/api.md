@@ -22,6 +22,7 @@ The package version is `0.8.0`. Simulation identity combines input content, recu
 | `EnergyPlusCompiler` / `EnergyPlusRunner` | Validated model output / isolated simulation |
 | `preflight_energyplus` | Read-only EnergyPlus geometry readiness for a `BuildingSpec` |
 | `resolve_building` | Resolve an existing complete `BuildingSpec` without engine or weather-file I/O |
+| `apply_delivery` | FVP, space-heat delivery and PVWatts energy from any engine's hourly demand |
 | `quantity_takeoff` | Physical material/equipment quantities, excluding virtual zoning and context |
 | `solve_element_insulation` / `Building.assign_element_u_value` | Solve an explicit opaque layer thickness while retaining actual materials and installed identities; see [physical U-value authoring](physical-building.md#authoring-an-opaque-u-value-through-actual-layer-thickness) |
 | `GeometrySpec.scene` / `BuildingSpec.scene` / `Building.scene` | Portable scene data; no display, files or server |

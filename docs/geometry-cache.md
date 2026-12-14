@@ -72,5 +72,7 @@ Reduced thermal domains can call
 reference_area_m2=area, airflow=flow)` with their validated `AirflowSpec`.
 It uses the existing carrier, net-loss and fan accounting without constructing
 a compiler report or converting the airflow to a dictionary and back. The
-original `heating_delivery` operation retains report-based zone accounting for
-EnergyPlus results.
+original `heating_delivery` operation retains report-based zone accounting.
+Engines that need FVP, heating delivery and PV together call
+`epsm_core.apply_delivery` once for the whole building; see the
+[architecture](architecture.md) notes.

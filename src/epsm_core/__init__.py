@@ -58,6 +58,7 @@ from .building import (
 from .building_adapter import run_building, thermal_construction
 from .compiler import CompilationReport, EnergyPlusCompiler
 from .constructions import solve_element_insulation
+from .delivery import apply_delivery
 from .dhw import DHWProfileSpec
 from .district import DistrictPlan
 from .gains import InternalGainSeries, resolve_internal_gains
@@ -225,6 +226,7 @@ __all__ = [
     "ReplaceGlazing",
     "apply_renovation",
     "run_pvwatts",
+    "apply_delivery",
 ]
 
 # A library emits no output until its host selects handlers.

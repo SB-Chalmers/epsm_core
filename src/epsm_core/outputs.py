@@ -154,7 +154,7 @@ DERIVED_OUTPUTS = (
 
 
 def delivery_output_capabilities(building=None):
-    """Describe Core's shared space-heating/fan result fields without calculating.
+    """Describe the fields of the shared delivery step without calculating.
 
     Parameters
     ----------
@@ -165,7 +165,8 @@ def delivery_output_capabilities(building=None):
     -------
     list of dict
         Names, hourly/annual resolutions, building scope, kWh units and explicit
-        availability. RC uses this same public contract for delegated accounting.
+        availability for space-heat delivery, fan electricity, FVP and PV: every
+        field ``apply_delivery`` can return. RC uses this same public contract.
     """
     hvac = getattr(building, "hvac", None)
     heating = hvac.delivery.heating if hvac is not None else None
@@ -186,6 +187,27 @@ def delivery_output_capabilities(building=None):
             "kWh",
             available=fan,
             reason=None if fan else "Requires explicit specific fan power",
+        )
+    )
+    fvp = hvac is not None and hvac.delivery.fvp is not None
+    for name in (
+        "fvp_heat_kwh",
+        "fvp_electricity_kwh",
+        "backup_input_kwh",
+        "fvp_extracted_heat_kwh",
+    ):
+        result.extend(
+            _rows(
+                name, "kWh", available=fvp, reason=None if fvp else "Requires explicit FVP delivery"
+            )
+        )
+    pv = hvac is not None and bool(hvac.renewables.pv_systems)
+    result.extend(
+        _rows(
+            "pv_generation_kwh",
+            "kWh",
+            available=pv,
+            reason=None if pv else "Requires a declared PV system",
         )
     )
     return result
@@ -243,26 +265,6 @@ def output_capabilities(building=None, *, weather=None, settings=None):
     outputs.extend(delivery_output_capabilities(building))
     hvac = getattr(building, "hvac", None)
     fvp = hvac is not None and hvac.delivery.fvp is not None
-    for name in (
-        "fvp_heat_kwh",
-        "fvp_electricity_kwh",
-        "backup_input_kwh",
-        "fvp_extracted_heat_kwh",
-    ):
-        outputs.extend(
-            _rows(
-                name, "kWh", available=fvp, reason=None if fvp else "Requires explicit FVP delivery"
-            )
-        )
-    pv = hvac is not None and bool(hvac.renewables.pv_systems)
-    outputs.extend(
-        _rows(
-            "pv_generation_kwh",
-            "kWh",
-            available=pv,
-            reason=None if pv else "Requires a declared PV system",
-        )
-    )
     unresolved, zone_names = [], set()
     if building is not None and weather is not None:
         try:
