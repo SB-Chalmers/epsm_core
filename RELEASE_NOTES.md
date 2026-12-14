@@ -2,6 +2,9 @@
 
 ## New
 
+- **API reference.** A Sphinx reference in `docs/reference` builds from the docstrings
+  with `-W` and runs their examples as doctests (`pip install "epsm_core[docs]"`). It
+  is rebuilt after merges into `dev`. (#137)
 - **Researcher verbs and the shared results shape.** `building.check(engine)` and
   `building.run(weather=..., engine=...)` use the handbook's verbs on the building
   itself. `SimulationResult` gains `table()`, `to_dataframe()`, `plot(kind)` and

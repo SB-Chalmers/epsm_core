@@ -1,0 +1,54 @@
+name: API reference
+# Builds the Sphinx API reference with -W and runs its doctests after merges into
+# dev only, so pull requests do not spend extra Actions minutes on it.
+'on':
+  push:
+    branches:
+    - dev
+    paths:
+    - src/**
+    - docs/reference/**
+    - pyproject.toml
+  workflow_dispatch: null
+permissions:
+  contents: read
+concurrency:
+  group: docs-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  reference:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+    - uses: actions/checkout@v4
+    - uses: actions/setup-python@v5
+      with:
+        python-version: '3.13'
+    - name: Download the supported sibling wheels from the EPSM release
+      env:
+        GH_TOKEN: ${{ github.token }}
+      run: |
+        curl --fail --silent --location -o .ci-compatibility.json \
+          https://raw.githubusercontent.com/SB-Chalmers/epsm/main/compatibility.json
+        release=$(python -c "import json; print('v' + json.load(open('.ci-compatibility.json'))['packages']['epsm']['version'])")
+        mkdir -p .ci/wheels
+        gh release download "$release" --repo SB-Chalmers/epsm --dir .ci/wheels \
+          --pattern 'epsm_data-*.whl' --pattern compatibility.json
+        python - <<'PYTHON'
+        import json
+        from pathlib import Path
+        supported = json.load(open('.ci-compatibility.json'))['packages']
+        released = json.load(open('.ci/wheels/compatibility.json'))['packages']
+        for name in ['epsm_data']:
+            wheel = next(Path('.ci/wheels').glob(f'{name}-*.whl'))
+            version = wheel.name.split('-')[1]
+            assert version == supported[name]['version'] == released[name]['version'], (name, version, supported[name], released[name])
+            assert supported[name]['revision'] == released[name]['revision'], (name, 'release built from another revision')
+            print(f'{name} {version} from {wheel.name}')
+        PYTHON
+    - name: Install Core with the documentation tools
+      run: python -m pip install .ci/wheels/*.whl 'smhi2epw @ git+https://github.com/SB-Chalmers/smhi2epw@dev' '.[docs]'
+    - name: Build the API reference and run its doctests
+      run: |
+        python -m sphinx -W --keep-going -b html docs/reference build/reference
+        python -m sphinx -W --keep-going -b doctest docs/reference build/doctest

@@ -208,6 +208,7 @@ class SimulationResult:
 
         Examples
         --------
+        >>> from epsm_core import SimulationResult
         >>> SimulationResult("example", {"a": 1.0}, {}, {}, {}, {}).to_dict()["run_id"]
         'example'
         """

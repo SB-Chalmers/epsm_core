@@ -16,6 +16,7 @@ geometry = ["py-straight-skeleton==0.1.0"]
 gis = ["pyproj>=3.6,<4", "pyogrio>=0.10,<1"]
 pv = ["nrel-pysam>=7.1,<8"]
 results = ["pandas>=2.2,<4", "matplotlib>=3.9,<4"]
+docs = ["sphinx>=7,<9"]
 dev = ["pytest>=8", "ruff>=0.11"]
 notebook = ["jupyterlab>=4,<5", "ipykernel>=6,<8", "matplotlib>=3.9,<4", "pandas>=2.2,<4", "nbformat>=5,<6", "nbclient>=0.10,<1", "nbconvert>=7,<8"]
 
