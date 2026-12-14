@@ -78,16 +78,16 @@ READINESS_EXCEPTIONS = (
         "The default conductance multiplier runs these buildings.",
         "permanent", "epsm_rc#104"),
     ReadinessException(
-        "rc-cold-attic-exchange", "epsm_rc",
-        "Cold attic reduction requires explicit attic outdoor exchange",
-        "RC needs the attic's outdoor air exchange declared through "
-        "unconditioned_exchange; EnergyPlus runs the attic with its own default "
-        "infiltration.",
-        "planned", "epsm_rc"),
+        "rc-measured-windows-version", "epsm_rc", "epsm_rc does not read measured windows yet",
+        "Measured windows run in epsm_rc 0.14.0 (dev, epsm_rc#142). Core keeps this "
+        "message until that release; RC removes it itself.",
+        "version"),
     ReadinessException(
-        "rc-measured-windows", "epsm_rc", "epsm_rc does not read measured windows yet",
-        "RC places generated windows only; measured window polygons are in progress.",
-        "planned", "epsm_rc#142"),
+        "rc-conditioned-attic-version", "epsm_rc",
+        "epsm_rc does not model conditioned attics yet",
+        "Conditioned attics run in epsm_rc 0.14.0 (dev, epsm_rc#154). Core keeps this "
+        "message until that release; RC removes it itself.",
+        "version"),
     ReadinessException(
         "rc-context-shading-version", "epsm_rc",
         "epsm_rc does not model explicit context shading",
@@ -210,6 +210,8 @@ def parity_buildings():
     cases["ventilated unconditioned basement"] = building
 
     cases["cold attic"] = house(roof=RoofSpec(shape="gable", pitch_deg=30))
+    cases["conditioned attic"] = house(roof=RoofSpec(shape="gable", pitch_deg=30,
+                                                     topology="conditioned_attic"))
     cases["perimeter and core zoning"] = house(zoning=ZoningSpec(mode="perimeter_core"))
 
     building = house()
