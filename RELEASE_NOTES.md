@@ -30,6 +30,9 @@
   exhaust-air heat pump, or with a carrier the measure does not replace get a clear
   error, as does a missing design temperature. Installations now accept the unit `kW`.
   Needs the epsm_data release with the heat-pump measure. (#146)
+- **Rated capacity in the material inventory.** Inventory rows gain `capacity_kw`, set
+  for installations counted per kW such as heat pumps, so LCA can apply a per-kW
+  factor. (#153)
 - **Footprints from GIS files and OpenStreetMap.** `epsm_core.gis` reads GeoJSON,
   shapefiles, GeoPackages and other GDAL vector files, OpenStreetMap ways and
   multipolygon relations (through Overpass) and saved Overpass responses. Each
