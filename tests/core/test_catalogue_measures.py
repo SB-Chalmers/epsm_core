@@ -262,3 +262,10 @@ def test_each_installed_occurrence_records_its_measure(library, renovations):
     broken["stages"][0]["installed_by"] = {"unknown": "insulate_wall.stone_wool_200"}
     with pytest.raises(ValueError, match="Installing measures"):
         BuildingSnapshot.from_dict(child.snapshot().to_dict()).to_building().restore_lineage(broken)
+
+
+def test_candidates_apply_as_a_dated_stage(library, renovations):
+    child = apply_candidates(building(library), renovations.get("replace_window.u_0_90"),
+                             year=2030)
+    assert child.stages[0].year == 2030
+    assert child.material_flows[0].year == 2030

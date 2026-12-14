@@ -271,7 +271,8 @@ def resolve_sealing(building, candidate, hosts):
     return resolve_candidate(building, candidate, hosts=tuple(hosts))
 
 
-def apply_candidates(building, *selections, companions=True, design_outdoor_temperature_c=None):
+def apply_candidates(building, *selections, companions=True, design_outdoor_temperature_c=None,
+                     year=None):
     """Apply candidates as one renovation stage and return the renovated child.
 
     Each selection is a candidate or ``(candidate, element_ids)``. Two selections
@@ -280,6 +281,7 @@ def apply_candidates(building, *selections, companions=True, design_outdoor_temp
     hosts unless ``companions`` is False; a dependent candidate can also be
     selected explicitly but never without a host in the same stage.
     ``design_outdoor_temperature_c`` (the site's DVUT) sizes heat-pump measures.
+    ``year`` is the calendar year of the stage, passed to ``Building.renovate``.
     """
     measures, claimed, dependents, hosted = [], set(), {}, {}
     for selection in selections:
@@ -305,7 +307,7 @@ def apply_candidates(building, *selections, companions=True, design_outdoor_temp
         hosts = hosted.get(candidate_id) or [
             m for m in measures if m.quantities.measure_type in candidate.kind.hosts]
         measures.append(resolve_sealing(building, candidate, hosts))
-    return building.renovate(*measures)
+    return building.renovate(*measures, year=year)
 
 
 def _construction_key(construction):
