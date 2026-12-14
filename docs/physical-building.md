@@ -400,6 +400,13 @@ history. Like-for-like replacement installs new occurrences and removes old ones
 Unchanged occurrences remain retained. Stages have IDs/order, before/after snapshots
 and material flows.
 
+### Construction year
+
+`Building(construction_year=1965)`, or `building.construction_year = 1965`, records
+the calendar year the building was built. No engine reads it; LCA uses it for the
+age of existing components when it schedules their replacement. It must be a whole
+year, and it is kept in snapshots.
+
 ### Dated renovation steps
 
 Pass `year=` to give a step a calendar year. A staged package is then a sequence of
@@ -452,7 +459,9 @@ print(in_place.by_stage()[None]["mass_kg"], in_place.complete)
 `snapshot()` stores canonical immutable JSON, including the explicitly selected
 preset revision and provenance, resolved construction values, occurrence identities,
 authored ground fields, optional thermal-bridge input and load-reference choice. New
-snapshots use `epsm.building/8`; `.sha256` identifies the stored
+snapshots use `epsm.building/8`. A building with installations uses
+`epsm.building/9`, and one with a `construction_year` uses `epsm.building/10`, so
+snapshots without them keep their hashes. `.sha256` identifies the stored
 state. `.to_dict()` returns a detached copy; `.to_building()` returns an editable
 independent building. Runtime results and evaluation settings are excluded.
 Version-1 through version-7 snapshots remain readable and retain their original hash

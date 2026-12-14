@@ -2,6 +2,9 @@
 
 ## New
 
+- **Construction year.** `Building(construction_year=1965)` records the year the
+  building was built, for the age of existing components in LCA. Snapshots that
+  carry it use `epsm.building/10`; all other snapshots are unchanged. (#161)
 - **Readiness parity between engines.** `epsm_core.parity.readiness_gaps(reference,
   other)` lists what an engine refuses among buildings EnergyPlus accepts, over a set
   of buildings that each add one feature (`parity_buildings()`). Each gap names the
