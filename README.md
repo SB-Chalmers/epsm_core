@@ -54,6 +54,7 @@ They solve a selected layer depth without replacing its actual materials.
 - [Usage and simulation](docs/usage.md)
 - [API reference](docs/api.md)
 - [Simulation engines](docs/engines.md)
+- [Data formats and JSON Schemas](docs/schemas.md)
 
 ## How to cite
 

@@ -93,6 +93,9 @@ def main(argv=None):
         help="Write the release output-capability file for each engine Core describes",
     )
     capabilities.add_argument("output", type=Path, help="Directory for the JSON files")
+    schemas = sub.add_parser(
+        "schemas", help="Write the published JSON Schemas for buildings, results and scenes")
+    schemas.add_argument("output", type=Path, help="Directory for the schema files")
     for name in ("validate", "compile", "run", "export-idf"):
         p = sub.add_parser(name)
         p.add_argument("spec", type=Path)
@@ -102,6 +105,12 @@ def main(argv=None):
     with configure_cli(args.log_level, "epsm_core"):
         if args.command == "schema":
             print(json.dumps(BuildingSpec.model_json_schema(), indent=2))
+            return
+        if args.command == "schemas":
+            from .schemas import write_schemas
+
+            for path in write_schemas(args.output):
+                print(path)
             return
         if args.command == "output-capabilities":
             from .outputs import RELEASE_ENGINES, release_asset_name, release_output_capabilities

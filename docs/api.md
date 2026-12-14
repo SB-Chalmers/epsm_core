@@ -30,6 +30,7 @@ The package version is `0.8.0`. Simulation identity combines input content, recu
 | `scene_data` | Convert an already loaded epJSON model and reports into scene data |
 | `geometry_scene_data` | Export a supplied geometry, facade and context without complete energy inputs |
 | `epsm_core.gis` | Read footprints from GeoJSON, GDAL vector files and OpenStreetMap into a metric CRS; `GisFootprint.geometry()` extrudes them ([geometry](geometry.md#footprints-from-gis-files-and-openstreetmap)) |
+| `epsm_core.schemas` | Published JSON Schemas for saved buildings, results and scenes; see [data formats](schemas.md) |
 | `scene_schema` | Return the versioned `epsm.scene/1` JSON contract |
 
 Definitions live in focused `epsm_core.specs` domain modules and are re-exported from `epsm_core`. Importing them does not load a registry or contact a service.
