@@ -40,7 +40,18 @@ from epsm_data.renovation import (
 
 from .building import Building, Installation, MeasureQuantities
 from .renovation_apply import ResolvedMeasure
-from .takeoff import building_dimensions, envelope_drivers, pv_drivers, ventilation_drivers
+from .takeoff import (
+    building_dimensions,
+    envelope_drivers,
+    heating_capacity_drivers,
+    pv_drivers,
+    ventilation_drivers,
+)
+
+try:  # epsm_data releases before the heat-pump measure have no HeatingSwap.
+    from epsm_data.renovation.candidates import HeatingSwap
+except ImportError:  # pragma: no cover - exercised only against older Data
+    HeatingSwap = None
 
 __all__ = ["RESOLVERS", "Resolution", "apply_candidates", "building_dimensions",
            "pv_drivers", "resolve_candidate", "resolve_sealing", "ventilation_drivers"]
@@ -117,6 +128,29 @@ def resolve_system(building, candidate, element_ids, **_):
                       (), ventilation_drivers(building, payload.layout, existing))
 
 
+def resolve_heating(building, candidate, element_ids, *, design_outdoor_temperature_c=None,
+                    **_):
+    """Replace the space-heat generator, sized from the design heat load."""
+    _no_selectors(element_ids, candidate)
+    payload = candidate.payload
+    delivery = None if building.hvac is None else building.hvac.delivery
+    if delivery is None or (delivery.heating is None and delivery.fvp is None):
+        raise ValueError(f"{candidate.candidate_id} replaces an existing heat source; "
+                         "the building declares no heating delivery")
+    if delivery.fvp is not None:
+        raise ValueError(f"{candidate.candidate_id} cannot replace an exhaust-air heat pump (FVP); "
+                         "its heat comes from the ventilation exhaust")
+    carrier = delivery.heating.carrier
+    if payload.from_heating and carrier not in payload.from_heating:
+        raise ValueError(f"{candidate.candidate_id} cannot replace {carrier} heating; "
+                         f"it replaces {', '.join(payload.from_heating)}")
+    if design_outdoor_temperature_c is None:
+        raise ValueError(f"{candidate.candidate_id} is sized from the design heat load: pass "
+                         "design_outdoor_temperature_c (the site's DVUT in degrees Celsius)")
+    drivers, effects = heating_capacity_drivers(building, design_outdoor_temperature_c)
+    return Resolution((payload.operation(candidate.source_references),), (), drivers, effects)
+
+
 def resolve_pv(building, candidate, element_ids, **_):
     _no_selectors(element_ids, candidate)
     drivers = pv_drivers(building, candidate.payload)
@@ -167,10 +201,12 @@ RESOLVERS = {
     DHWReduction: resolve_dhw,
     Airtightness: resolve_airtightness,
 }
+if HeatingSwap is not None:
+    RESOLVERS[HeatingSwap] = resolve_heating
 
 
 def resolve_candidate(building, candidate, *, element_ids=None, measure_id=None,
-                      roof_topology=None, hosts=()):
+                      roof_topology=None, hosts=(), design_outdoor_temperature_c=None):
     """Resolve one candidate into a measure ``Building.renovate`` applies.
 
     Parameters
@@ -187,6 +223,9 @@ def resolve_candidate(building, candidate, *, element_ids=None, measure_id=None,
         Checked against layer additions restricted to a roof topology.
     hosts : sequence of ResolvedMeasure, optional
         Host measures in the same stage; only dependent candidates use them.
+    design_outdoor_temperature_c : float, optional
+        Design outdoor temperature (the site's DVUT) in degrees Celsius. Required by
+        heat-pump measures, which size the unit from the design heat load.
     """
     if not isinstance(building, Building):
         raise TypeError("building must be an epsm_core Building")
@@ -196,7 +235,8 @@ def resolve_candidate(building, candidate, *, element_ids=None, measure_id=None,
     resolver = RESOLVERS.get(type(candidate.payload))
     if resolver is None:
         raise TypeError(f"No resolver for {type(candidate.payload).__name__}")
-    found = resolver(building, candidate, element_ids, roof_topology=roof_topology, hosts=hosts)
+    found = resolver(building, candidate, element_ids, roof_topology=roof_topology, hosts=hosts,
+                     design_outdoor_temperature_c=design_outdoor_temperature_c)
     drivers = {Q.BUILDING: 1.0, **found.drivers}
     if building.effective_load_reference_area_m2 is not None:
         drivers.setdefault(Q.FLOOR_AREA_M2, building.effective_load_reference_area_m2)
@@ -231,7 +271,7 @@ def resolve_sealing(building, candidate, hosts):
     return resolve_candidate(building, candidate, hosts=tuple(hosts))
 
 
-def apply_candidates(building, *selections, companions=True):
+def apply_candidates(building, *selections, companions=True, design_outdoor_temperature_c=None):
     """Apply candidates as one renovation stage and return the renovated child.
 
     Each selection is a candidate or ``(candidate, element_ids)``. Two selections
@@ -239,6 +279,7 @@ def apply_candidates(building, *selections, companions=True):
     candidates, such as sealing after window replacement, are added after their
     hosts unless ``companions`` is False; a dependent candidate can also be
     selected explicitly but never without a host in the same stage.
+    ``design_outdoor_temperature_c`` (the site's DVUT) sizes heat-pump measures.
     """
     measures, claimed, dependents, hosted = [], set(), {}, {}
     for selection in selections:
@@ -248,7 +289,8 @@ def apply_candidates(building, *selections, companions=True):
                 raise ValueError(f"{candidate.candidate_id} does not accept element selectors")
             dependents[candidate.candidate_id] = candidate
             continue
-        measure = resolve_candidate(building, candidate, element_ids=element_ids)
+        measure = resolve_candidate(building, candidate, element_ids=element_ids,
+                                    design_outdoor_temperature_c=design_outdoor_temperature_c)
         kind = candidate.measure_type
         overlap = claimed.intersection(measure.target_element_ids)
         if overlap or (not measure.target_element_ids
