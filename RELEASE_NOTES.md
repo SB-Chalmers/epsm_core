@@ -1,5 +1,6 @@
 # Unreleased
 
+- Restoring a snapshot skips work on inputs that are already validated: equal element constructions are decoded once, the freshly decoded construction set and HVAC system are not copied again, the restored state is serialised only when `snapshot()` needs it, and unchanged use schedules are range-checked once per content. Together with the change below, `resolve_snapshot_inputs` is about 1.6 times as fast as before either change, with byte-identical resolved inputs (#207).
 - `resolve_snapshot_inputs` is about 20 % faster: each hourly use schedule is encoded once instead of once per zone, and `BuildingSnapshot.to_building()` no longer re-encodes the snapshot it came from. The resolved inputs are byte-identical (#207).
 - `Weather.validate` and `validate_epw_calendar` parse a weather file once per content and year instead of on every call, so a study whose cases share one EPW validates it once: 200 checks of one file take 0.6 s instead of about 34 s (#206).
 

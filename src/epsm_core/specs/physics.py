@@ -37,6 +37,8 @@ Example::
 
 from __future__ import annotations
 
+from collections import OrderedDict
+from threading import Lock
 from typing import Annotated, Literal
 
 from pydantic import Field, model_serializer, model_validator
@@ -1145,6 +1147,55 @@ def _validate_operation_hvac(use, airflow, delivery):
 
 
 
+# Results of schedule checks, keyed by the frozen schedules themselves (equal
+# contents give equal results). Re-validating an unchanged spec, as
+# ``updated()`` and snapshot round trips do, then hashes the schedules in C
+# instead of re-walking every hourly value in Python.
+_SCHEDULE_CHECKS: OrderedDict = OrderedDict()
+_SCHEDULE_CHECKS_LIMIT = 32
+_SCHEDULE_CHECKS_LOCK = Lock()
+
+
+def _schedule_check(kind, schedules, compute):
+    """Return ``compute()`` for these schedules, reusing an earlier result."""
+    key = (kind, *schedules)
+    with _SCHEDULE_CHECKS_LOCK:
+        if key in _SCHEDULE_CHECKS:
+            _SCHEDULE_CHECKS.move_to_end(key)
+            return _SCHEDULE_CHECKS[key]
+    result = compute()
+    with _SCHEDULE_CHECKS_LOCK:
+        _SCHEDULE_CHECKS[key] = result
+        while len(_SCHEDULE_CHECKS) > _SCHEDULE_CHECKS_LIMIT:
+            _SCHEDULE_CHECKS.popitem(last=False)
+    return result
+
+
+def _schedule_bounds(schedule):
+    """Return (min, max, sum) of every declared value of a schedule."""
+    def compute():
+        values = schedule.all_values
+        return min(values), max(values), sum(values)
+    return _schedule_check("bounds", (schedule,), compute)
+
+
+def _setpoints_overlap(heating, cooling):
+    """Return whether any heating setpoint reaches its cooling setpoint."""
+    def compute():
+        years = heating.declared_years | cooling.declared_years
+        if len(years) > 1:
+            raise ValueError("Setpoint calendars must refer to the same year")
+        if years:
+            year = next(iter(years))
+            pairs = zip(heating.hourly(year), cooling.hourly(year))
+        else:
+            heat = heating.weekday_values or (heating.values,) * 7
+            cool = cooling.weekday_values or (cooling.values,) * 7
+            pairs = ((h, c) for hd, cd in zip(heat, cool) for h, c in zip(hd, cd))
+        return any(h >= c for h, c in pairs)
+    return _schedule_check("deadband", (heating, cooling), compute)
+
+
 def _validate_use_properties(values):
     """Validate known use relationships without inventing absent authoring inputs."""
     schedules = {}
@@ -1154,16 +1205,17 @@ def _validate_use_properties(values):
         if values.get(name) is not None:
             schedules[name] = ScheduleSpec.model_validate(values[name])
     activity = schedules.get("occupant_activity_schedule")
-    if activity is not None and any(value <= 0 for value in activity.all_values):
+    if activity is not None and _schedule_bounds(activity)[0] <= 0:
         raise ValueError("Occupant activity must be positive W/person")
     heat_fraction = schedules.get("equipment_heat_fraction_schedule")
-    if heat_fraction is not None and any(not 0 <= value <= 1 for value in heat_fraction.all_values):
+    if heat_fraction is not None and not 0 <= _schedule_bounds(heat_fraction)[0] \
+            <= _schedule_bounds(heat_fraction)[1] <= 1:
         raise ValueError("Equipment heat fraction schedule must lie in [0,1]")
     partitions = values.get("gain_partitions")
     if partitions is not None:
         partitions = GainPartitionSpec.model_validate(partitions)
     if partitions is not None and partitions.policy == "explicit":
-        available = (min(heat_fraction.all_values) if heat_fraction is not None
+        available = (_schedule_bounds(heat_fraction)[0] if heat_fraction is not None
                      else float(values["equipment_heat_fraction"])
                      if "equipment_heat_fraction" in values else None)
         if available is not None and (partitions.equipment_fraction_radiant
@@ -1174,23 +1226,13 @@ def _validate_use_properties(values):
             and float(values["equipment_heat_fraction"]) < .3 - 1e-12):
         raise ValueError("Legacy static radiant fraction exceeds available equipment heat; select explicit partitions")
     for name in ("occupancy_fraction", "equipment_fraction", "lighting_fraction", "dhw_fraction"):
-        if name in schedules and any(not 0 <= value <= 1 for value in schedules[name].all_values):
+        if name in schedules and not 0 <= _schedule_bounds(schedules[name])[0] \
+                <= _schedule_bounds(schedules[name])[1] <= 1:
             raise ValueError(f"{name} must lie in [0,1]")
     if (float(values.get("dhw_kwh_m2_year", 0)) and "dhw_fraction" in schedules
-            and not sum(schedules["dhw_fraction"].all_values)):
+            and not _schedule_bounds(schedules["dhw_fraction"])[2]):
         raise ValueError("Nonzero DHW demand requires a nonzero schedule")
     if not {"heating_setpoint", "cooling_setpoint"} <= schedules.keys():
         return
-    heating, cooling = schedules["heating_setpoint"], schedules["cooling_setpoint"]
-    years = heating.declared_years | cooling.declared_years
-    if len(years) > 1:
-        raise ValueError("Setpoint calendars must refer to the same year")
-    if years:
-        year = next(iter(years))
-        pairs = zip(heating.hourly(year), cooling.hourly(year))
-    else:
-        heat = heating.weekday_values or (heating.values,) * 7
-        cool = cooling.weekday_values or (cooling.values,) * 7
-        pairs = ((h, c) for hd, cd in zip(heat, cool) for h, c in zip(hd, cd))
-    if any(h >= c for h, c in pairs):
+    if _setpoints_overlap(schedules["heating_setpoint"], schedules["cooling_setpoint"]):
         raise ValueError("Heating setpoint must remain below cooling setpoint")

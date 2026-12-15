@@ -89,7 +89,9 @@ def test_snapshot_restoration_decodes_each_assignment_once(monkeypatch):
 
     monkeypatch.setattr(building, "_decode_element", recorded)
     restored = Building.from_dict(data)
-    assert len(decoded) == len(data["elements"])
+    # Equal constructions are decoded once and shared by their elements.
+    distinct = {building._json(element["construction"]) for element in data["elements"]}
+    assert len(decoded) == len(distinct) < len(data["elements"])
     assert restored.to_dict() == data
     data["elements"][0]["area_m2"] = -1
     assert restored.elements[0].area_m2 >= 0

@@ -536,6 +536,23 @@ def _copied_elements(elements):
     return tuple(copies)
 
 
+def _restored_elements(records):
+    """BuildingElement.from_dict for each record, decoding equal constructions once.
+
+    Decoded constructions are immutable, so elements restored from one snapshot
+    may share them, as ``_copied_elements`` does.
+    """
+    decoded = {}
+    elements = []
+    for record in records:
+        construction = record.get("construction")
+        key = _json(construction)
+        if key not in decoded:
+            decoded[key] = _decode_element(construction)
+        elements.append(BuildingElement(**{**record, "construction": decoded[key]}))
+    return elements
+
+
 def _validated_installations(values):
     values = tuple(values)
     if any(not isinstance(value, Installation) for value in values):
@@ -895,11 +912,14 @@ class Building:
         elif name == "construction_set" and value is not None:
             if not isinstance(value, ConstructionSet):
                 raise TypeError("construction_set must be an EPSM Data ConstructionSet")
-            value = _copy_construction(value)
+            if not getattr(self, "_restoring_snapshot", False):
+                # A snapshot restore passes a set it has just decoded and owns.
+                value = _copy_construction(value)
         elif name == "hvac" and value is not None:
             if not isinstance(value, HVACSystem):
                 raise TypeError("hvac must be an HVACSystem")
-            value = HVACSystem(**value.to_dict())
+            if not getattr(self, "_restoring_snapshot", False):
+                value = HVACSystem(**value.to_dict())
         elif name == "identifier" and (not isinstance(value, str) or not value.strip()):
             raise ValueError("identifier must be a nonempty string")
         elif name in ("thermal_bridge_uplift_fraction", "thermal_bridge_delta_u_w_m2k") and value is not None:
@@ -1701,9 +1721,17 @@ class Building:
     def snapshot(self):
         """Capture state without rewriting an untouched historical snapshot."""
         text = _json(self._snapshot_data())  # always a current schema; serialised once
-        if getattr(self, "_origin_state", None) == text:
+        if self._loaded_state() == text:
             return self._origin_snapshot
         return BuildingSnapshot(text)
+
+    def _loaded_state(self):
+        """Serialised state as restored from a snapshot, encoded on first use."""
+        data = getattr(self, "_origin_data", None)
+        if data is not None:
+            object.__setattr__(self, "_origin_state", _json(data))
+            object.__setattr__(self, "_origin_data", None)
+        return getattr(self, "_origin_state", None)
 
     @classmethod
     def from_dict(cls, data):
@@ -1736,7 +1764,7 @@ class Building:
         # These objects were just decoded and validated into this new Building.
         # The public setter's defensive serialize/copy pass would decode them
         # all again; only its collection-level uniqueness rule remains here.
-        result._elements = _validated_elements(BuildingElement.from_dict(e) for e in data["elements"])
+        result._elements = _validated_elements(_restored_elements(data["elements"]))
         result._installations = _validated_installations(
             Installation(**item) for item in data.get("installations", ()))
         object.__setattr__(result, "_restoring_snapshot", False)
@@ -1744,7 +1772,9 @@ class Building:
         object.__setattr__(result, "preset_revision", data.get("preset_revision"))
         result.provenance = data.get("provenance", {})
         result._origin_snapshot = origin
-        result._origin_state = _json(result._snapshot_data())
+        # Capture the restored state now (fresh plain data the Building never
+        # shares) but serialise it only if snapshot() needs the comparison.
+        object.__setattr__(result, "_origin_data", result._snapshot_data())
         return result
 
     @classmethod
