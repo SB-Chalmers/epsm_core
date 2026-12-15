@@ -214,7 +214,7 @@ def test_core_import_does_not_load_presentation_dependencies():
 
 
 def test_scene_reports_each_zone_use_with_exact_names_over_kinds(building):
-    from epsm_core import ZoneUseSpec
+    from epsm_core.specs import ZoneUseSpec
 
     shop = building.use.updated(occupancy_category="non_residential")
     flats = building.use.updated(occupancy_category="residential")
@@ -231,7 +231,7 @@ def test_scene_reports_each_zone_use_with_exact_names_over_kinds(building):
 
 
 def test_physical_building_scene_reports_zone_uses(building):
-    from epsm_core import ZoneUseSpec
+    from epsm_core.specs import ZoneUseSpec
 
     geometry = GeometrySpec.from_footprint(Footprint.rectangle(12, 8), storeys=2, storey_height_m=3)
     physical = Building.empty(geometry=geometry)

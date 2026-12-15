@@ -3,7 +3,8 @@
 import pytest
 from epsm_data.domain.enums import BuildingElement as Role
 
-from epsm_core import Building, Footprint, GeometrySpec, RoofSpec, Weather
+from epsm_core import Building, Footprint, Weather
+from epsm_core.specs import GeometrySpec, RoofSpec
 from epsm_core.building_adapter import thermal_construction
 
 
