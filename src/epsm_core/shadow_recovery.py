@@ -27,7 +27,6 @@ heights and courtyards; the last candidate drops only neighbours below a 5 degre
 obstruction angle and leaves the rest exact.
 """
 
-import json
 import shutil
 from pathlib import Path
 
@@ -35,6 +34,7 @@ from shapely.geometry import Polygon
 from shapely.ops import unary_union
 
 from .failures import SHADOW_COMPLEXITY_LIMIT
+from .io import read_json, write_json
 
 POLICY = "context-shadow-simplification-1"
 TOLERANCES_M = (1.0, 2.0)
@@ -211,7 +211,7 @@ def _pure_shadow_failure(error, directory):
     path = directory / "diagnostics.json"
     if not path.is_file():
         return False
-    d = json.loads(path.read_text())
+    d = read_json(path)
     rejected = [m for m in d.get("messages", []) if not m.get("approved", False)]
     return (
         bool(rejected)
@@ -247,12 +247,12 @@ def _promote_attempt(attempt, directory, manifest, output=None):
             shutil.copytree(source, destination, dirs_exist_ok=True)
         else:
             shutil.copy2(source, destination)
-    (directory / "shadow-recovery.json").write_text(json.dumps(manifest, indent=2))
+    write_json(directory / "shadow-recovery.json", manifest)
     path = directory / "diagnostics.json"
     if path.exists():
-        diagnostics = json.loads(path.read_text())
+        diagnostics = read_json(path)
         diagnostics["shadow_recovery"] = manifest
-        path.write_text(json.dumps(diagnostics, indent=2))
+        write_json(path, diagnostics)
     if output is not None:
         output.diagnostics["shadow_recovery"] = manifest
         # SimulationResult is frozen, but its artifact dictionary is mutable.
@@ -263,9 +263,9 @@ def _promote_attempt(attempt, directory, manifest, output=None):
             except ValueError:
                 continue
             output.artifacts[name] = str(directory / relative)
-        receipt = json.loads((attempt / "result.json").read_text())
+        receipt = read_json(attempt / "result.json")
         receipt["diagnostics"] = output.diagnostics
-        (directory / "result.json").write_text(json.dumps(receipt, indent=2))
+        write_json(directory / "result.json", receipt)
 
 
 def run_with_context_shadow_recovery(run_once, spec, directory, **options):
