@@ -7,7 +7,8 @@ import pytest
 from epsm_data import Catalogue, RenovationCatalogue
 from epsm_data.domain.enums import BuildingElement as Role
 
-from epsm_core import Building, BuildingSnapshot, Footprint, GeometrySpec, Weather
+from epsm_core import Building, BuildingSnapshot, Footprint, Weather
+from epsm_core.specs import GeometrySpec
 from epsm_core.measures import apply_candidates, resolve_candidate, ventilation_drivers
 from epsm_core.specs.geometry import RoofSpec
 
@@ -234,7 +235,7 @@ def test_pv_is_sized_from_the_roof_and_dhw_use_is_reduced(library, renovations):
 
 
 def test_every_payload_type_has_a_resolver_and_every_operation_an_applier(library, renovations):
-    from epsm_data import PAYLOADS
+    from epsm_data.renovation import PAYLOADS
 
     from epsm_core.measures import RESOLVERS
     from epsm_core.renovation_apply import APPLIERS, ResolvedMeasure

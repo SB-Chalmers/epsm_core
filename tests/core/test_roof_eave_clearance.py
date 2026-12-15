@@ -7,7 +7,8 @@ from shapely.affinity import translate
 from shapely.geometry import Polygon, box
 from shapely.ops import unary_union
 
-from epsm_core import EnergyPlusCompiler, FootprintCleanupSpec, GeometrySpec, RoofSpec
+from epsm_core.compiler import EnergyPlusCompiler
+from epsm_core.specs import FootprintCleanupSpec, GeometrySpec, RoofSpec
 from epsm_core.pipeline import resolve_geometry
 from epsm_core.preparation import prepare_geometry
 from epsm_core.roofs import roof_faces

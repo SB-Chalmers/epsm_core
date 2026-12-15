@@ -4,4 +4,4 @@ Data formats
 .. automodule:: epsm_core.schemas
    :members: building_schema, simulation_result_schema, validate, write_schemas
 
-.. autofunction:: epsm_core.scene_schema
+.. autofunction:: epsm_core.scene.scene_schema

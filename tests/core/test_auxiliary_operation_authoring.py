@@ -2,7 +2,8 @@
 
 import pytest
 
-from epsm_core import Building, ScheduleSpec, UnconditionedExchangeSpec, ZoneUseSpec
+from epsm_core import Building
+from epsm_core.specs import ScheduleSpec, UnconditionedExchangeSpec, ZoneUseSpec
 
 
 def test_auxiliary_operation_inputs_are_detached_and_survive_snapshot():
@@ -46,7 +47,8 @@ def test_auxiliary_input_validation_rejects_duplicate_selectors():
 
 
 def test_auxiliary_controls_reach_core_spec_and_resolved_domains(synthetic_weather):
-    from epsm_core import Footprint, GeometrySpec, RoofSpec, Weather
+    from epsm_core import Footprint, Weather
+    from epsm_core.specs import GeometrySpec, RoofSpec
 
     building = Building(preset="illustrative-reference", geometry=GeometrySpec.from_footprint(
         Footprint.rectangle(10, 8), storeys=3, storey_height_m=3,
@@ -77,7 +79,8 @@ def test_rc_readiness_accepts_cold_attic_and_only_a_conditioned_basement(conditi
     An unconditioned basement remains outside RC's supported domains, so Core keeps
     rejecting it rather than handing RC a building it would refuse.
     """
-    from epsm_core import Footprint, GeometrySpec, RoofSpec
+    from epsm_core import Footprint
+    from epsm_core.specs import GeometrySpec, RoofSpec
 
     building = Building(preset="illustrative-reference", geometry=GeometrySpec.from_footprint(
         Footprint.rectangle(10, 8), storeys=3, storey_height_m=3, basement_depth_m=2.5,

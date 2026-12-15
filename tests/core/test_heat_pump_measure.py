@@ -10,7 +10,8 @@ candidates = pytest.importorskip("epsm_data.renovation.candidates")
 if not hasattr(candidates, "HeatingSwap"):
     pytest.skip("needs epsm_data with the heat-pump measure", allow_module_level=True)
 
-from epsm_core import Building, DeliverySpec, FVPSpec, Weather, apply_delivery  # noqa: E402
+from epsm_core import Building, Weather, apply_delivery
+from epsm_core.specs import DeliverySpec, FVPSpec# noqa: E402
 from epsm_core.measures import apply_candidates  # noqa: E402
 from epsm_core.takeoff import (  # noqa: E402
     AIR_HEAT_CAPACITY_J_M3K,

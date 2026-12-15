@@ -4,15 +4,10 @@ import json
 
 import pytest
 
-from epsm_core import (
-    CompilerSettings,
-    EnergyPlusCompiler,
-    Footprint,
-    GeometrySpec,
-    HourlyOutputRequest,
-    RoofSpec,
-    ZoningSpec,
-)
+from epsm_core import Footprint
+from epsm_core.compiler import EnergyPlusCompiler
+from epsm_core.settings import CompilerSettings, HourlyOutputRequest
+from epsm_core.specs import GeometrySpec, RoofSpec, ZoningSpec
 from epsm_core._version import __version__
 from epsm_core.compiler import COMPILER_VERSION, compiler_source_hash
 from epsm_core.inspection import geometry_scene

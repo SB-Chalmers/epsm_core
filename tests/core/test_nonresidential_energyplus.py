@@ -9,13 +9,8 @@ from datetime import date, timedelta
 import pytest
 from profile_inputs import nonresidential_converter
 
-from epsm_core import (
-    AirflowSpec,
-    DeliverySpec,
-    EnergyPlusRunner,
-    HeatingDeliverySpec,
-    UseSpec,
-)
+from epsm_core.runner import EnergyPlusRunner
+from epsm_core.specs import AirflowSpec, DeliverySpec, HeatingDeliverySpec, UseSpec
 
 
 @pytest.mark.energyplus

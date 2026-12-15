@@ -2,7 +2,7 @@ import numpy as np
 import pytest
 from shapely.geometry import Polygon
 
-from epsm_core import EnergyPlusCompiler
+from epsm_core.compiler import EnergyPlusCompiler
 from epsm_core.context import resolve_context, visible_context_surfaces
 from epsm_core.scene import scene_data
 from epsm_core.specs import ContextBuilding, ContextSpec, Footprint

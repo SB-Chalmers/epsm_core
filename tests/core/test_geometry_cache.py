@@ -2,7 +2,9 @@
 
 import pytest
 
-from epsm_core import Building, EnergyPlusCompiler, ScheduleSpec, Weather
+from epsm_core import Building, Weather
+from epsm_core.compiler import EnergyPlusCompiler
+from epsm_core.specs import ScheduleSpec
 from epsm_core.pipeline import GeometryCache, resolve_geometry
 
 

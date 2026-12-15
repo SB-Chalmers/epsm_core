@@ -2021,7 +2021,8 @@ class GeometrySpec(Spec):
 
         Examples
         --------
-        >>> from epsm_core import Footprint, GeometrySpec
+        >>> from epsm_core import Footprint
+        >>> from epsm_core.specs import GeometrySpec
         >>> geometry = GeometrySpec.from_footprint(Footprint.rectangle(4, 3), storeys=1, storey_height_m=3)
         >>> geometry.scene()['units']
         'm'

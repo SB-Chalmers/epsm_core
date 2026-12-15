@@ -5,7 +5,8 @@ from pathlib import Path
 
 from shapely.geometry import Polygon
 
-from epsm_core import EnergyPlusCompiler, GeometrySpec
+from epsm_core.compiler import EnergyPlusCompiler
+from epsm_core.specs import GeometrySpec
 
 OFFICE_GEOMETRY = Path(__file__).parent / "fixtures/kiva_office_geometry.json"
 

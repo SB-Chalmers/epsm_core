@@ -13,7 +13,8 @@ import pandas as pd
 from IPython.display import display
 from mpl_toolkits.mplot3d.art3d import Poly3DCollection
 
-from epsm_core import Footprint, GeometrySpec
+from epsm_core import Footprint
+from epsm_core.specs import GeometrySpec
 
 ROOT = Path(__file__).resolve().parents[2]
 WEATHER = Path(os.environ.get("EPSM_WEATHER_DIR", ROOT / "data/weather"))

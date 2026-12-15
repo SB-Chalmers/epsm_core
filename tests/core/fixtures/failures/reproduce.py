@@ -17,7 +17,7 @@ import shutil
 import sys
 from pathlib import Path
 
-from epsm_core import EnergyPlusRunner
+from epsm_core.runner import EnergyPlusRunner
 from epsm_core.specs import BuildingSpec
 from epsm_core.weather import climate_from_epw
 

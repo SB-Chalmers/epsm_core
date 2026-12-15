@@ -6,7 +6,8 @@ from dataclasses import replace
 import numpy as np
 import pytest
 
-from epsm_core import CompilerSettings, EnergyPlusCompiler, HourlyOutputRequest
+from epsm_core.compiler import EnergyPlusCompiler
+from epsm_core.settings import CompilerSettings, HourlyOutputRequest
 from epsm_core.context import mirror_suppression_eligibility, resolve_context, synthetic_context
 from epsm_core.pipeline import resolve_geometry
 from epsm_core.surface_checks import properties, validate_surfaces, vertices

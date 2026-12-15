@@ -4,13 +4,15 @@ import copy
 import pytest
 from pydantic import ValidationError
 
-from epsm_core import Building, BuildingBuilder, BuildingSnapshot, Footprint, GeometrySpec
+from epsm_core import Building, BuildingSnapshot, Footprint
+from epsm_core.builder import BuildingBuilder
+from epsm_core.specs import GeometrySpec
 
 
 def test_no_argument_authoring_does_not_resolve_assumptions(monkeypatch):
     def forbidden():
         raise AssertionError("implicit standard lookup")
-    monkeypatch.setattr("epsm_data.select_operating_profile", forbidden)
+    monkeypatch.setattr("epsm_data.profiles.select_operating_profile", forbidden)
     building = Building()
     assert building.preset is None
     assert all(getattr(building, name) is None for name in
@@ -73,7 +75,7 @@ def test_legacy_snapshot_keeps_identity_until_an_edit(monkeypatch):
     original = legacy_snapshot(Building(preset="illustrative-reference"))
     def forbidden():
         raise AssertionError("preset re-resolution on restore")
-    monkeypatch.setattr("epsm_data.reference_construction_set", forbidden)
+    monkeypatch.setattr("epsm_data.catalogue.reference_construction_set", forbidden)
     restored = original.to_building()
     assert restored.snapshot().sha256 == original.sha256
     assert restored.preset_revision is None
@@ -94,7 +96,8 @@ def test_legacy_empty_lineage_has_no_synthetic_authoring_link():
 
 
 def test_legacy_renovation_lineage_preserves_all_snapshot_references():
-    from epsm_data import ConstructionOperation, RenovationMeasure
+    from epsm_data import RenovationMeasure
+    from epsm_data.renovation import ConstructionOperation
     from epsm_data.domain.enums import BuildingElement as Role
     baseline = Building(preset="illustrative-reference")
     target = next(e for e in baseline.elements if e.role == Role.EXT_WALL)

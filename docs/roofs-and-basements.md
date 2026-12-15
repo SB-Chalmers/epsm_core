@@ -34,7 +34,7 @@ every generated attic wall at `MIN_ATTIC_WALL_AREA_M2` (0.002 m²) or more:
 - A lift is at most `MAX_SLIVER_EAVE_LIFT_M` (0.1 m), which covers footprint edges down
   to 2 cm. A wall on a shorter edge is left as it is when EnergyPlus accepts its
   area, and otherwise raises a `ValueError` that points to
-  `epsm_core.prepare_geometry`.
+  `epsm_core.preparation.prepare_geometry`.
 - Each lift is recorded in the graph approximations as `sliver_attic_wall_removal`,
   with the number of nodes and the largest lift.
 
@@ -43,7 +43,8 @@ two nodes rise by at most 2.4 cm, attic volume grows by 0.23 % and sloped roof a
 changes by −0.01 %.
 
 ```python
-from epsm_core import Building, Footprint, GeometrySpec, RoofSpec
+from epsm_core import Building, Footprint
+from epsm_core.specs import GeometrySpec, RoofSpec
 from epsm_core.specs import UnconditionedExchangeSpec
 
 geometry = GeometrySpec.from_footprint(

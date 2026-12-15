@@ -6,7 +6,8 @@ import numpy as np
 import pytest
 from shapely.geometry import Point, Polygon
 
-from epsm_core import EnergyPlusCompiler, EnergyPlusRunner
+from epsm_core.compiler import EnergyPlusCompiler
+from epsm_core.runner import EnergyPlusRunner
 from epsm_core.context import ContextSurface, emittable_context_surfaces
 from epsm_core.specs import ContextBuilding, ContextSpec, Footprint
 from epsm_core.surface_checks import properties

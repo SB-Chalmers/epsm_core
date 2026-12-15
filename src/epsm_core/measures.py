@@ -275,7 +275,7 @@ def resolve_candidate(building, candidate, *, element_ids=None, measure_id=None,
     ----------
     building : Building
         State before the measure; quantities come from its geometry and elements.
-    candidate : epsm_data.RenovationCandidate
+    candidate : epsm_data.renovation.RenovationCandidate
         A candidate loaded with :meth:`RenovationCatalogue.load`.
     element_ids : sequence of str, optional
         Physical elements to renovate; the payload's default targets otherwise.

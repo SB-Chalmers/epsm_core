@@ -19,7 +19,7 @@ Notes
 -----
 Each reader returns :class:`GisFootprint` objects: a two-dimensional polygon in a
 metric projected CRS, the source properties and where the footprint came from.
-``GisFootprint.geometry()`` extrudes it into a :class:`~epsm_core.GeometrySpec`
+``GisFootprint.geometry()`` extrudes it into a :class:`~epsm_core.specs.GeometrySpec`
 and records which storey count and height were used and where they came from.
 
 Coordinates are projected, never shifted to a local origin, so footprints read
@@ -187,7 +187,7 @@ class GisFootprint:
         return _resolve_height(self.properties, storeys, storey_height_m)
 
     def geometry(self, *, storeys=None, storey_height_m=None, **options) -> GeometrySpec:
-        """Extrude the footprint into a :class:`~epsm_core.GeometrySpec`.
+        """Extrude the footprint into a :class:`~epsm_core.specs.GeometrySpec`.
 
         Parameters
         ----------

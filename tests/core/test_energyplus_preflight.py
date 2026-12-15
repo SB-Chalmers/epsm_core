@@ -4,7 +4,8 @@ from dataclasses import replace
 
 import pytest
 
-from epsm_core import Building, Footprint, Weather, run_building
+from epsm_core import Building, Footprint, Weather
+from epsm_core.building_adapter import run_building
 from epsm_core.building_adapter import to_spec
 from epsm_core.specs import ClimateSpec, ZoningSpec
 
@@ -24,7 +25,8 @@ def courtyard_building(*, zoning="per_storey"):
 
 
 def test_preflight_accepts_courtyard_under_kiva_and_prescribed_geometry_only():
-    from epsm_core import FoundationSpec, GroundTemperatureSpec, preflight_energyplus
+    from epsm_core.preflight import preflight_energyplus
+    from epsm_core.specs import FoundationSpec, GroundTemperatureSpec
 
     climate = ClimateSpec(
         epw_path="unused.epw", weather_sha256="0" * 64, latitude_deg=0,
@@ -48,12 +50,9 @@ def test_preflight_accepts_courtyard_under_kiva_and_prescribed_geometry_only():
 
 @pytest.mark.energyplus
 def test_prescribed_courtyard_compiles_after_preflight(energyplus, synthetic_weather):
-    from epsm_core import (
-        EnergyPlusCompiler,
-        FoundationSpec,
-        GroundTemperatureSpec,
-        preflight_energyplus,
-    )
+    from epsm_core.compiler import EnergyPlusCompiler
+    from epsm_core.preflight import preflight_energyplus
+    from epsm_core.specs import FoundationSpec, GroundTemperatureSpec
 
     building = courtyard_building()
     building.foundation = FoundationSpec(method="prescribed_temperature")
@@ -93,7 +92,7 @@ def test_energyplus_run_preflights_before_creating_runner_or_output(monkeypatch,
 
 
 def test_energyplus_footing_layer_limit_fails_before_geometry_or_weather(monkeypatch, tmp_path):
-    from epsm_core import ConstructionSpec, LayerSpec, MaterialSpec
+    from epsm_core.specs import ConstructionSpec, LayerSpec, MaterialSpec
 
     building = Building(preset="illustrative-reference")
     material = MaterialSpec(name="explicit footing concrete", conductivity_w_mk=1.7,

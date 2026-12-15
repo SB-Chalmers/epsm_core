@@ -5,10 +5,12 @@ import json
 from datetime import date, timedelta
 
 import pytest
-from epsm_data import OperatingProfile, load_operating_profile, select_operating_profile
+from epsm_data import OperatingProfile
+from epsm_data.profiles import load_operating_profile, select_operating_profile
 from profile_inputs import dhw_converter
 
-from epsm_core import OperationProfile, ResolvedOperatingProfile, resolve_operating_profile
+from epsm_core.building import OperationProfile
+from epsm_core.profile_resolution import ResolvedOperatingProfile, resolve_operating_profile
 
 
 def project_calendar(year, count):
@@ -182,7 +184,7 @@ def test_invalid_supplied_options_raise_even_without_a_project_calendar(options)
 
 
 def test_ben_definition_does_not_replace_sveby_operation_implicitly():
-    from epsm_data import select_dhw_profile
+    from epsm_data.profiles import select_dhw_profile
 
 
     ben = select_dhw_profile("multi_family", purpose="epc_normal_use")
@@ -200,7 +202,7 @@ def test_ben_definition_does_not_replace_sveby_operation_implicitly():
 
 @pytest.mark.parametrize("building_type, year", BASELINES)
 def test_builder_selection_preserves_pre_refactor_physical_inputs(building_type, year):
-    from epsm_core import BuildingBuilder
+    from epsm_core.builder import BuildingBuilder
 
     category = "residential" if building_type == "multi_family" else building_type
     count = {"office": 225, "school": 220}.get(building_type)

@@ -1,15 +1,10 @@
 import numpy as np
 import pytest
 
-from epsm_core import (
-    AddInsulation,
-    BuildingBuilder,
-    DistrictPlan,
-    FVPSpec,
-    InstallPV,
-    PVSpec,
-    apply_renovation,
-)
+from epsm_core.builder import BuildingBuilder
+from epsm_core.district import DistrictPlan
+from epsm_core.renovation import AddInsulation, InstallPV, apply_renovation
+from epsm_core.specs import FVPSpec, PVSpec
 from epsm_core.delivery import fvp_delivery
 
 
@@ -75,7 +70,7 @@ def test_district_context(building):
 
 
 def test_hash_physics(building, energyplus):
-    from epsm_core import EnergyPlusCompiler
+    from epsm_core.compiler import EnergyPlusCompiler
 
     compiler = EnergyPlusCompiler(energyplus)
     original = compiler.run_id(building)

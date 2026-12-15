@@ -6,7 +6,8 @@ import json
 import pytest
 from pydantic import ValidationError
 
-from epsm_core import Building, BuildingSnapshot, EnergyPlusCompiler, Footprint, Weather
+from epsm_core import Building, BuildingSnapshot, Footprint, Weather
+from epsm_core.compiler import EnergyPlusCompiler
 
 
 def area_scaled_airflow(building):
@@ -90,7 +91,8 @@ def test_preset_policy_can_be_overridden_by_explicit_area_without_stale_provenan
 
 
 def test_policy_tracks_geometry_and_explicit_area_survives_json_copy_and_renovation():
-    from epsm_data import ConstructionOperation, RenovationMeasure
+    from epsm_data import RenovationMeasure
+    from epsm_data.renovation import ConstructionOperation
     from epsm_data.domain.enums import BuildingElement as Role
 
     policy = Building(preset="illustrative-reference")

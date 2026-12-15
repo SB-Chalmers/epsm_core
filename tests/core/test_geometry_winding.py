@@ -1,7 +1,8 @@
 import copy
 
 import pytest
-from epsm_core import EnergyPlusCompiler, GroundTemperatureSpec
+from epsm_core.compiler import EnergyPlusCompiler
+from epsm_core.specs import GroundTemperatureSpec
 from epsm_core.geometry import local_polygons
 from epsm_core.specs import Footprint
 from epsm_core.surface_checks import properties, validate_surfaces, vertices

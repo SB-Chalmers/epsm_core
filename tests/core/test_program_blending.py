@@ -4,7 +4,8 @@ import math
 
 import pytest
 
-from epsm_core import GainPartitionSpec, ProgramBlend, ProgramComponent
+from epsm_core.programs import ProgramBlend, ProgramComponent
+from epsm_core.specs import GainPartitionSpec
 from epsm_core.compiler import EnergyPlusCompiler
 from epsm_core.specs import AirflowSpec, SchedulePeriod, ScheduleSpec, UseSpec
 
@@ -271,7 +272,8 @@ def test_blended_native_compiler_schema(building, energyplus):
 
 @pytest.mark.energyplus
 def test_blended_annual_electricity_and_dhw(building, energyplus, tmp_path):
-    from epsm_core import CompilerSettings, EnergyPlusRunner, HourlyOutputRequest
+    from epsm_core.runner import EnergyPlusRunner
+    from epsm_core.settings import CompilerSettings, HourlyOutputRequest
 
     year = building.climate.calendar_year
     blend = mixture(year)

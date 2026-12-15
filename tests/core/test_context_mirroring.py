@@ -1,6 +1,6 @@
 import pytest
 
-from epsm_core import EnergyPlusCompiler
+from epsm_core.compiler import EnergyPlusCompiler
 from epsm_core.specs import ContextBuilding, ContextSpec, Footprint
 
 

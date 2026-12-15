@@ -1,6 +1,7 @@
 """Offline physical inventory and ordered renovation example; no engine or weather needed."""
 
-from epsm_data import SystemOperation, reference_hvac_template
+from epsm_data.catalogue import reference_hvac_template
+from epsm_data.renovation import SystemOperation
 
 from epsm_core import Building
 

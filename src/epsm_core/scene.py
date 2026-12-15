@@ -45,7 +45,7 @@ def scene_schema():
 
     Examples
     --------
-    >>> from epsm_core import scene_schema
+    >>> from epsm_core.scene import scene_schema
     >>> scene_schema()['properties']['units']['const']
     'm'
     """
@@ -150,7 +150,7 @@ def scene_data(model, report=None, diagnostics=None, preparation=None):
 
     Examples
     --------
-    >>> from epsm_core import scene_data
+    >>> from epsm_core.scene import scene_data
     >>> scene_data({})['schema']
     'epsm.scene/1'
     """

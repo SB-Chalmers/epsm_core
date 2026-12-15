@@ -1,9 +1,11 @@
 """Incomplete templates remain inspectable while every supplied section is checked."""
 
 import pytest
-from epsm_data import HVACTemplate, reference_hvac_template
+from epsm_data import HVACTemplate
+from epsm_data.catalogue import reference_hvac_template
 
-from epsm_core import Building, HVACSystem, HVACTemplateResolution
+from epsm_core import Building
+from epsm_core.building import HVACSystem, HVACTemplateResolution
 
 
 def test_partial_template_reports_missing_airflow_without_inventing_system():

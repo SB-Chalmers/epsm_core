@@ -20,7 +20,8 @@ Resolved opening areas and physical element areas remain separately inspectable.
 The study's whole-building route has no perimeter/core pane splits.
 
 ```python
-from epsm_core import Building, Footprint, GeometrySpec, PartyWallNeighbor
+from epsm_core import Building, Footprint
+from epsm_core.specs import GeometrySpec, PartyWallNeighbor
 
 building = Building(preset="illustrative-reference")
 building.geometry = GeometrySpec.from_footprint(

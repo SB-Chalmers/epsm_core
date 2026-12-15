@@ -81,7 +81,8 @@ class EnergyPlusEngine:
 
     Examples
     --------
-    >>> from epsm_core import Building, EnergyPlusEngine
+    >>> from epsm_core import Building
+    >>> from epsm_core.engines import EnergyPlusEngine
     >>> EnergyPlusEngine().check(Building.empty()).ready
     False
     """

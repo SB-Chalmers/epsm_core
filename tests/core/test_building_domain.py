@@ -4,24 +4,16 @@ from dataclasses import FrozenInstanceError, replace
 from types import SimpleNamespace
 
 import pytest
-from epsm_data import (
-    ConstructionOperation,
-    RenovationMeasure,
-    SystemOperation,
-    reference_hvac_template,
-)
+from epsm_data import RenovationMeasure
+from epsm_data.catalogue import reference_hvac_template
+from epsm_data.renovation import ConstructionOperation, SystemOperation
 from epsm_data.domain import LayerMaterial
 from epsm_data.domain.enums import BuildingElement as Role
 
-from epsm_core import (
-    Building,
-    BuildingSnapshot,
-    CompilerSettings,
-    EnergyPlusCompiler,
-    Footprint,
-    Weather,
-    ZoningSpec,
-)
+from epsm_core import Building, BuildingSnapshot, Footprint, Weather
+from epsm_core.compiler import EnergyPlusCompiler
+from epsm_core.settings import CompilerSettings
+from epsm_core.specs import ZoningSpec
 
 
 def measure(operation, *targets):
@@ -60,7 +52,7 @@ def test_gradual_authoring_and_readiness():
 
 
 def test_operation_assignment_preserves_public_domain_interface():
-    from epsm_core import OperationProfile
+    from epsm_core.building import OperationProfile
 
     building = Building(preset="illustrative-reference")
     assert isinstance(building.operation, OperationProfile)
@@ -79,7 +71,8 @@ def test_operation_assignment_preserves_public_domain_interface():
                          ids=("long", "escaped-unicode"))
 def test_domain_representations_are_bounded_and_do_not_inspect_or_do_io(
         label, synthetic_weather, monkeypatch):
-    from epsm_core import Equipment, ScheduleSpec
+    from epsm_core.building import Equipment
+    from epsm_core.specs import ScheduleSpec
 
     building = Building(preset="illustrative-reference", identifier=label)
     selected = wall(building)
@@ -204,7 +197,7 @@ def test_added_component_retains_existing_occurrences():
 
 
 def test_authoring_between_renovations_keeps_roundtrippable_history():
-    from epsm_core import ScheduleSpec
+    from epsm_core.specs import ScheduleSpec
 
     baseline = Building(preset="illustrative-reference")
     selected = wall(baseline)
@@ -257,7 +250,7 @@ def test_material_authoring_changes_require_resolution_without_inventing_flows()
 
 
 def test_lineage_rejects_missing_authoring_links_and_preserves_previous_state():
-    from epsm_core import ScheduleSpec
+    from epsm_core.specs import ScheduleSpec
 
     baseline = Building(preset="illustrative-reference")
     selected = wall(baseline)
@@ -340,7 +333,7 @@ def test_targeted_construction_reaches_emitted_surfaces(synthetic_weather):
         "replace_element", selected.role, element=changed), selected.identifier))
     spec = child.to_spec(Weather.from_epw(synthetic_weather))
     assert spec.surface_constructions
-    from epsm_core import quantity_takeoff
+    from epsm_core.quantities import quantity_takeoff
 
     assert sum(q.mass_kg or 0 for q in quantity_takeoff(spec)) == pytest.approx(
         sum(q.mass_kg or 0 for q in child.quantities()))
@@ -411,7 +404,7 @@ def test_rc_context_readiness_defaults_to_installed_adapter_capability(monkeypat
 
 
 def test_rc_readiness_reports_facade_override_shading():
-    from epsm_core import FacadeOverride, OverhangSpec
+    from epsm_core.specs import FacadeOverride, OverhangSpec
 
     building = Building(preset="illustrative-reference")
     selected = wall(building)
@@ -430,7 +423,7 @@ def test_rc_overhang_readiness_defaults_to_installed_adapter_capability(
         monkeypatch, release, accepted):
     import importlib.metadata
 
-    from epsm_core import OverhangSpec
+    from epsm_core.specs import OverhangSpec
 
     building = Building(preset="illustrative-reference")
     building.facade = building.facade.updated(overhang=OverhangSpec(depth_m=0.6))
@@ -452,7 +445,7 @@ def test_rc_overhang_readiness_defaults_to_installed_adapter_capability(
 @pytest.mark.parametrize("detail", ["reveal", "balcony", "override_reveal"])
 def test_rc_overhang_capability_does_not_admit_reveals_or_balconies(detail):
     """Overhang support alone leaves reveals and balconies to their own capability."""
-    from epsm_core import FacadeOverride, OverhangSpec
+    from epsm_core.specs import FacadeOverride, OverhangSpec
 
     building = Building(preset="illustrative-reference")
     selected = wall(building)
@@ -508,7 +501,7 @@ def test_rc_reveal_and_balcony_readiness_defaults_to_installed_adapter(
 
 
 def test_thermal_bridge_preserves_zero_window_overrides(synthetic_weather):
-    from epsm_core import FacadeOverride, OverhangSpec
+    from epsm_core.specs import FacadeOverride, OverhangSpec
     from epsm_core.pipeline import resolve_geometry
 
     building = Building(preset="illustrative-reference")
