@@ -43,6 +43,7 @@ from pathlib import Path
 
 from .facades import panelize_receiving_walls, resolve_openings, shading_geometry
 from .geometry import local_polygons
+from .io import source_tree_sha256
 from .surface_checks import validate_surfaces
 from .topology import build_surface_graph
 
@@ -50,12 +51,7 @@ from .topology import build_surface_graph
 @lru_cache(maxsize=1)
 def _geometry_implementation_identity():
     """Fingerprint installed Core sources once per process, on first cached lookup."""
-    root = Path(__file__).parent
-    digest = hashlib.sha256()
-    for path in sorted(root.rglob("*.py")):
-        digest.update(path.relative_to(root).as_posix().encode())
-        digest.update(path.read_bytes())
-    return digest.hexdigest()
+    return source_tree_sha256(Path(__file__).parent)
 
 
 class GeometryCache:

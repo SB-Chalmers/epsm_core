@@ -51,7 +51,6 @@ A GeoJSON polygon already in SWEREF99 TM, converted offline::
 
 from __future__ import annotations
 
-import json
 import math
 import re
 from collections.abc import Mapping
@@ -68,6 +67,7 @@ from shapely.ops import linemerge, polygonize, unary_union
 
 from ._logging import context_logger
 from ._logging import operation as logged_operation
+from .io import fetch_json, read_json
 from .specs.geometry import GeometrySpec
 
 logger = context_logger(__name__)
@@ -379,7 +379,7 @@ def footprint_from_osm(
     """
     element_type, element_id = _osm_target(way_id, relation_id, url)
     from urllib.parse import urlencode
-    from urllib.request import Request, urlopen
+    from urllib.request import Request
 
     query = f"[out:json][timeout:25];{element_type}({element_id});(._;>;);out body;"
     request = Request(
@@ -390,8 +390,7 @@ def footprint_from_osm(
     logger.info("Fetching OSM %s/%d via Overpass", element_type, element_id,
                 extra={"epsm_event": "gis.osm.fetch.started",
                        "epsm_context": {"source_id": f"osm:{element_type}/{element_id}"}})
-    with urlopen(request, timeout=timeout_s) as response:
-        data = json.load(response)
+    data = fetch_json(request, timeout=timeout_s)
     return footprint_from_overpass(
         data, **{f"{element_type}_id": element_id}, target_crs=target_crs
     )
@@ -551,8 +550,7 @@ def footprints_from_file(path, *, layer=None, crs=None, target_crs=None, skip_in
 def _load_json(source):
     if isinstance(source, (str, Path)):
         path = Path(source)
-        with open(path, encoding="utf-8") as stream:
-            return json.load(stream), path.name
+        return read_json(path), path.name
     if not isinstance(source, Mapping):
         raise TypeError("Expected a path or a GeoJSON/Overpass mapping")
     return source, "geojson"

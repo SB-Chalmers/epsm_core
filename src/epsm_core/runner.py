@@ -38,7 +38,6 @@ Example::
     runner = EnergyPlusRunner(energyplus="/path/to/EnergyPlus/energyplus")
 """
 
-import json
 import os
 import subprocess
 import time
@@ -59,6 +58,7 @@ from .failures import (
     engine_failure_code,
     signal_name,
 )
+from .io import open_log, read_json, read_text, write_json, write_text
 from .results import read_results
 from .specs import AirflowSpec
 from .warning_review import approve_validated_psychrometrics, psychrometric_review_pending
@@ -249,7 +249,7 @@ class EnergyPlusRunner:
             report = self.compiler.write(spec, directory)
         except (ValueError, OSError) as error:
             directory.mkdir(parents=True, exist_ok=True)
-            (directory / "building.json").write_text(spec.model_dump_json(indent=2))
+            write_text(directory / "building.json", spec.model_dump_json(indent=2))
             diagnostics = dict(
                 accepted=False,
                 failure="compilation",
@@ -260,12 +260,12 @@ class EnergyPlusRunner:
                 schema_sha256=self.compiler.schema_hash,
                 compiler_settings=self.compiler.settings.model_dump(mode="json"),
             )
-            (directory / "diagnostics.json").write_text(json.dumps(diagnostics, indent=2))
+            write_json(directory / "diagnostics.json", diagnostics)
             raise
         compile_seconds = time.perf_counter() - compile_start
         try:
             calendar = validate_epw_calendar(spec.climate.epw_path, spec.climate.calendar_year)
-            (directory / "calendar.json").write_text(json.dumps(calendar, indent=2))
+            write_json(directory / "calendar.json", calendar)
         except Exception as error:
             diagnostics = dict(
                 accepted=False,
@@ -273,7 +273,7 @@ class EnergyPlusRunner:
                 failure_detail=str(error),
                 failure_code=EXTERNAL_ENVIRONMENT_FAILURE,
             )
-            (directory / "diagnostics.json").write_text(json.dumps(diagnostics, indent=2))
+            write_json(directory / "diagnostics.json", diagnostics)
             raise SimulationError(
                 f"Weather calendar rejected; artifacts at {directory}: {error}",
                 code=EXTERNAL_ENVIRONMENT_FAILURE,
@@ -301,7 +301,7 @@ class EnergyPlusRunner:
             },
         )
         simulation_start = time.perf_counter()
-        with (directory / "process.log").open("w") as log:
+        with open_log(directory / "process.log") as log:
             try:
                 result = subprocess.run(
                     command,
@@ -320,7 +320,7 @@ class EnergyPlusRunner:
                     timeout_seconds=timeout_seconds,
                     model_size=_model_size(report),
                 )
-                (directory / "diagnostics.json").write_text(json.dumps(diagnostics, indent=2))
+                write_json(directory / "diagnostics.json", diagnostics)
                 raise SimulationError(
                     f"EnergyPlus timeout; diagnostics at {directory}",
                     code=EXTERNAL_ENVIRONMENT_FAILURE,
@@ -332,7 +332,7 @@ class EnergyPlusRunner:
                     failure_code=EXTERNAL_ENVIRONMENT_FAILURE,
                     failure_detail=str(error),
                 )
-                (directory / "diagnostics.json").write_text(json.dumps(diagnostics, indent=2))
+                write_json(directory / "diagnostics.json", diagnostics)
                 raise SimulationError(
                     f"Could not launch EnergyPlus; artifacts at {directory}: {error}",
                     code=EXTERNAL_ENVIRONMENT_FAILURE,
@@ -354,7 +354,7 @@ class EnergyPlusRunner:
 
         # 4. Validate every attempt under the same strict diagnostic policy.
         def diagnose(attempt_directory, report, returncode):
-            compiled_model = json.loads((attempt_directory / "model.epJSON").read_text())
+            compiled_model = read_json(attempt_directory / "model.epJSON")
             conditions = compiler_warning_conditions(spec, compiled_model, report)
             diagnostics = error_diagnostics(
                 attempt_directory / "eplusout.err",
@@ -380,7 +380,7 @@ class EnergyPlusRunner:
         diagnostics, compiled_model = diagnose(directory, report, result.returncode)
         end_path = directory / "eplusout.end"
         review_pending = review_psychrometric_warnings and psychrometric_review_pending(
-            diagnostics, compiled_model, end_path.read_text() if end_path.exists() else ""
+            diagnostics, compiled_model, read_text(end_path, missing="")
         )
         diagnostics.update(policy_version="evidence-2", warning_review_pending=bool(review_pending))
         if not diagnostics["accepted"]:
@@ -408,7 +408,7 @@ class EnergyPlusRunner:
                     recommended_action="Inspect retained model and overlap diagnostics; "
                     "a valid dense model may exceed PolygonClipping capacity. No retry performed.",
                 )
-        (directory / "diagnostics.json").write_text(json.dumps(diagnostics, indent=2))
+        write_json(directory / "diagnostics.json", diagnostics)
         if (
             result.returncode
             or (not diagnostics["accepted"] and not review_pending)
@@ -438,7 +438,7 @@ class EnergyPlusRunner:
                 failure_detail=str(error),
                 failure_code=failure_code,
             )
-            (directory / "diagnostics.json").write_text(json.dumps(diagnostics, indent=2))
+            write_json(directory / "diagnostics.json", diagnostics)
             raise SimulationError(
                 f"Result validation failed; artifacts at {directory}: {error}",
                 code=failure_code,
@@ -496,7 +496,7 @@ class EnergyPlusRunner:
                 failure="delivery_or_pv",
                 failure_detail=str(error),
             )
-            (directory / "diagnostics.json").write_text(json.dumps(diagnostics, indent=2))
+            write_json(directory / "diagnostics.json", diagnostics)
             raise SimulationError(
                 f"Delivery/PV validation failed; artifacts at {directory}: {error}"
             ) from error
@@ -507,17 +507,15 @@ class EnergyPlusRunner:
             approximations=report.data["approximations"],
             empirical_validation="not_evaluated_by_core",
         )
-        (directory / "diagnostics.json").write_text(json.dumps(diagnostics, indent=2))
+        write_json(directory / "diagnostics.json", diagnostics)
         # Marker is written last and never substitutes for external store validation.
-        (directory / "result.json").write_text(
-            json.dumps(
-                dict(
-                    run_id=output.run_id,
-                    scalars=output.scalars,
-                    units=output.units,
-                    diagnostics=output.diagnostics,
-                ),
-                indent=2,
-            )
+        write_json(
+            directory / "result.json",
+            dict(
+                run_id=output.run_id,
+                scalars=output.scalars,
+                units=output.units,
+                diagnostics=output.diagnostics,
+            ),
         )
         return output

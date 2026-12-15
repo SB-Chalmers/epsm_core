@@ -75,6 +75,7 @@ from .failures import (
 from .footprint_cleanup import prepared_footprints
 from .foundations import apply_kiva
 from .gains import equipment_partition_fractions, gain_partition_report
+from .io import read_json, source_tree_sha256, write_json
 from .model_size import model_size
 from .pipeline import resolve_geometry
 from .roofs import backend_versions
@@ -195,11 +196,7 @@ def compiler_source_hash(directory=None):
     # 1. Hash sorted Python source paths and raw bytes for compiler provenance.
     root = Path(directory or Path(__file__).parent)
     # NOTE: Raw-byte provenance deliberately changes after comments/docstrings are edited.
-    digest = hashlib.sha256()
-    for path in sorted(root.rglob("*.py")):
-        digest.update(path.relative_to(root).as_posix().encode() + b"\0")
-        digest.update(path.read_bytes() + b"\0")
-    return digest.hexdigest()
+    return source_tree_sha256(root, separator=b"\0")
 
 
 class CompilationReport(Spec):
@@ -385,7 +382,7 @@ class EnergyPlusCompiler:
         if "Version 24.2." not in self.version:
             raise ValueError(f"Only EnergyPlus 24.2 is supported; found {self.version}")
         self.schema_path = self.executable.parent / "Energy+.schema.epJSON"
-        self.schema = json.loads(self.schema_path.read_text())
+        self.schema = read_json(self.schema_path)
         self.validator = jsonschema.Draft7Validator(self.schema)
         self.engine_hash = file_sha256(self.executable)
         self.schema_hash = file_sha256(self.schema_path)
@@ -1687,7 +1684,7 @@ class EnergyPlusCompiler:
             ("building.json", spec.model_dump(mode="json")),
             ("compilation.json", report.model_dump(mode="json")),
         ):
-            (directory / name).write_text(json.dumps(data, indent=2, allow_nan=False))
+            write_json(directory / name, data, allow_nan=False)
         return report
 
 
