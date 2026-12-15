@@ -11,6 +11,7 @@
 # Date created: 2026-09-06 (documentation-header creation; not original file creation)
 # Date modified: 2026-12-01
 # Changelog:
+#   2026-12-14 - Add facade and wall offsets.
 #   2026-12-01 - Enforce a minimum section thickness in parametric footprint constructors.
 #   2026-11-30 - Add T, H and courtyard footprint constructors with named validation.
 #   2026-10-20 - Export pure polygon scenes; move display lifecycle out of Core.
@@ -1551,6 +1552,12 @@ class GeometrySpec(Spec):
     party_walls : tuple[PartyWall, ...]
         Reviewed facade-contact records used for adiabatic boundary approximation.  Default:
         ``()``.
+    facade_offset_m : Nonnegative
+        How far the outer face of the facade lies inside the supplied outline, in metres
+        (for example a roof-edge outline with eaves). Default: ``0``.
+    wall_offset_m : Nonnegative
+        Further inward distance from the outer face to the thermal reference plane, in
+        metres (for example half the wall thickness). Default: ``0``.
 
     Raises
     ------
@@ -1585,6 +1592,23 @@ class GeometrySpec(Spec):
     basement_conditioned: bool = False
     source_crs: str = "local_metres"
     party_walls: tuple[PartyWall, ...] = ()
+    facade_offset_m: Nonnegative = 0
+    wall_offset_m: Nonnegative = 0
+
+    @model_serializer(mode="wrap")
+    def omit_zero_offsets(self, handler):
+        """Leave zero offsets out of serialized geometry.
+
+        Notes
+        -----
+        Geometry written before offsets existed keeps the same dictionary, JSON and
+        physical hash; a nonzero offset is always written.
+        """
+        data = handler(self)
+        for name in ("facade_offset_m", "wall_offset_m"):
+            if isinstance(data, dict) and not data.get(name):
+                data.pop(name, None)
+        return data
 
     @model_validator(mode="after")
     def valid_parts(self):

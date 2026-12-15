@@ -110,6 +110,9 @@ def prepared_footprints(geometry):
                 changed_contact = changed_contact or old.hausdorff_distance(new) > 1e-8
             if new.area > 1e-8 or changed_contact:
                 raise ValueError("Footprint cleanup changes shared part boundaries")
+    from .offsets import inset_footprints
+
+    prepared, offsets = inset_footprints(geometry, prepared)
     report = dict(
         version=cfg.implementation_version,
         settings=cfg.model_dump(mode="json"),
@@ -120,6 +123,8 @@ def prepared_footprints(geometry):
             ).encode()
         ).hexdigest(),
     )
+    if offsets is not None:
+        report["offsets"] = offsets
     return tuple(prepared), report
 
 

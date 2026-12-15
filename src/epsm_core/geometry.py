@@ -448,6 +448,10 @@ def facade_catalog(geometry):
     """
 
     # 1. Describe original facade identity, dimensions and oriented azimuth.
+    # Facade and wall offsets move each facade; identities stay those of the source.
+    from .offsets import inset_footprints
+
+    polygons, _ = inset_footprints(geometry, [p.footprint.polygon for p in geometry.parts])
     return tuple(
         FacadeInfo(
             fid,
@@ -459,6 +463,6 @@ def facade_catalog(geometry):
             tuple(range(part.floors)),
             part.storey_elevations_m,
         )
-        for part in geometry.parts
-        for fid, a, b in facade_edges(part.footprint.polygon, part.identifier)
+        for part, polygon in zip(geometry.parts, polygons)
+        for fid, a, b in facade_edges(polygon, part.identifier)
     )

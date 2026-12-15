@@ -38,9 +38,12 @@ def geometry_limitations(geometry):
         issues.append("attached unconditioned parts require explicit thermal-boundary ownership")
     if any(not wall.contact_confirmed for wall in geometry.party_walls):
         issues.append("party walls require reviewed geometric contact")
+    from .offsets import inset_footprints
+
+    expected, _ = inset_footprints(geometry, polygons)
     if geometry.footprint_cleanup.enabled and any(
-        original.footprint.polygon.symmetric_difference(prepared.polygon).area > 1e-10
-        for original, prepared in zip(geometry.parts, geometry.footprints)
+        original.symmetric_difference(prepared.polygon).area > 1e-10
+        for original, prepared in zip(expected, geometry.footprints)
     ):
         issues.append("authoring inventory requires reviewed footprint cleanup before assignment")
     if geometry.zoning.mode == "apartments":
@@ -126,8 +129,11 @@ def physical_elements(geometry, facade, construction_set):
         rows.append(element.with_changes(
             construction=physical_construction(geometry, element, constructions)))
 
-    for part in geometry.parts:
-        area = part.footprint.area_m2
+    from .offsets import inset_footprints
+
+    inset, _ = inset_footprints(geometry, [part.footprint.polygon for part in geometry.parts])
+    for part, polygon in zip(geometry.parts, inset):
+        area = polygon.area
         if geometry.basement_depth_m:
             bottom_role = Role.BASEMENT_FLOOR if Role.BASEMENT_FLOOR in constructions else Role.GROUND_FLOOR
             add(f"{part.identifier}.basement_floor", bottom_role, area,
