@@ -35,6 +35,8 @@ Example::
 import csv
 import hashlib
 import json
+from collections import OrderedDict
+from copy import deepcopy
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import IO
@@ -341,6 +343,11 @@ def validate_epw_calendar(path: str | Path | IO[str], year: int) -> dict:
     order must match the target calendar exactly; EPW hours are 1-24 and minutes may be
     0 or 60, used consistently.
 
+    A file that passed for a year is not parsed again while its content is
+    unchanged: the result is kept per SHA-256 of the file and year (the last 32
+    files), so preparing many cases with one weather file reads it once. Streams
+    are always parsed.
+
     Examples
     --------
     Replace example paths with existing local inputs; output paths must be writable.
@@ -351,6 +358,25 @@ def validate_epw_calendar(path: str | Path | IO[str], year: int) -> dict:
 
         calendar = validate_epw_calendar("data/weather/local.epw", 2023)
     """
+    if isinstance(path, (str, Path)):
+        # A study validates the same file for every case: check each content once.
+        key = (file_sha256(path), int(year))
+        if key not in _CALENDAR_CHECKS:
+            _CALENDAR_CHECKS[key] = _check_epw_calendar(path, year)
+            while len(_CALENDAR_CHECKS) > _CALENDAR_CHECK_LIMIT:
+                _CALENDAR_CHECKS.popitem(last=False)
+        else:
+            _CALENDAR_CHECKS.move_to_end(key)
+        return deepcopy(_CALENDAR_CHECKS[key])
+    return _check_epw_calendar(path, year)
+
+
+#: Passed calendar checks by (EPW SHA-256, year). A failed check is never stored.
+_CALENDAR_CHECKS = OrderedDict()
+_CALENDAR_CHECK_LIMIT = 32
+
+
+def _check_epw_calendar(path, year):
     # 1. Require exactly one EPW interval for every hour of the chosen year.
     from smhi2epw import read_epw
     from smhi2epw.errors import Smhi2EpwError
