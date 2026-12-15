@@ -3,7 +3,7 @@
 import pytest
 from epsm_data.domain.enums import BuildingElement as Role
 
-from epsm_core import Building, Footprint, GeometrySpec, RoofSpec, Weather
+from epsm_core import Building, Footprint, GeometrySpec, RoofSpec, Weather, ZoningSpec
 from epsm_core.building_adapter import thermal_construction
 
 
@@ -57,3 +57,24 @@ def test_compiled_ground_level_faces_use_the_intermediate_floor(synthetic_weathe
         assembly = spec.surface_constructions.get(name) or spec.envelope.intermediate_floor
         assert assembly == expected
         assert assembly != slab
+
+
+@pytest.mark.parametrize("heated", [True, False])
+def test_heating_the_basement_later_updates_the_floor_construction(heated):
+    building = house(heated=not heated)
+    building.geometry = building.geometry.updated(basement_conditioned=heated)
+    floor = ground_level_floor(building)
+    role = Role.INTERMEDIATE_FLOOR if heated else Role.GROUND_FLOOR
+    assert floor.role == role
+    assert floor.construction == building.construction_set.elements[role]
+
+
+def test_a_geometry_change_keeps_an_element_construction_of_the_same_role():
+    building = house(heated=True)
+    slab = building.construction_set.elements[Role.GROUND_FLOOR]
+    floor = slab.with_changes(application=Role.INTERMEDIATE_FLOOR, components=tuple(
+        component.with_changes(application=Role.INTERMEDIATE_FLOOR)
+        for component in slab.components))
+    building.assign_construction(floor, element_ids=("main.ground_floor",))
+    building.geometry = building.geometry.updated(zoning=ZoningSpec(mode="whole_building"))
+    assert ground_level_floor(building).construction == floor
