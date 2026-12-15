@@ -1,12 +1,8 @@
 # File: preflight.py
-# Purpose: Inspect EnergyPlus ground geometry before engine setup.
+# Purpose: Read-only EnergyPlus readiness checks, ground geometry included, without engine or weather I/O.
 # SPDX-License-Identifier: MIT
 # License: MIT; see the project-root LICENSE.
 # Date created: 2026-10-14
-
-# File: preflight.py
-# Purpose: Read-only simulation readiness checks that avoid engine and weather I/O.
-# SPDX-License-Identifier: MIT
 
 """Read-only simulation readiness checks that do not initialize an engine."""
 

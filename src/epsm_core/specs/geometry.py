@@ -918,7 +918,7 @@ class RoofSpec(Spec):
 
         # 1. Resolve default roof topology and reject incompatible shape controls.
         if self.topology is None:
-            # HACK: Normalize a derived default during validation despite frozen model fields.
+            # The model is frozen, so the derived default is set directly (see Notes).
             object.__setattr__(
                 self, "topology", "compact" if self.shape == "flat" else "cold_attic"
             )
