@@ -1362,7 +1362,11 @@ class Building:
         report = InputAssignmentReport(tuple(applied), tuple(replaced),
                                        tuple(retained), tuple(unmatched))
         logger.info("Assigned resolved building inputs: %d applied, %d replaced, %d retained, "
-                    "%d unmatched", len(applied), len(replaced), len(retained), len(unmatched))
+                    "%d unmatched", len(applied), len(replaced), len(retained), len(unmatched),
+                    extra={"epsm_event": "building.inputs.assigned",
+                           "epsm_context": {"building_id": self.identifier},
+                           "epsm_details": {"applied": len(applied), "replaced": len(replaced),
+                                            "retained": len(retained), "unmatched": len(unmatched)}})
         return report
 
     def _rebuild_elements(self, *, reassign=False):
