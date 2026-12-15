@@ -1502,8 +1502,11 @@ class Building:
         ``rc_facade_detail_shading``, declared by default by a stable RC release
         >=0.13.0. All three apply only when ``engine="epsm_rc"``.
         """
+        if engine == "rc":  # what researchers write; results store "epsm_rc"
+            engine = "epsm_rc"
         if engine not in {None, "energyplus", "epsm_rc"}:
-            raise ValueError(f"Unsupported simulation engine {engine!r}")
+            raise ValueError(
+                f"Unsupported simulation engine {engine!r}; use 'rc' or 'energyplus'")
         if purpose not in {"geometry", "energy", "quantities", "inventory", "lca"}:
             raise ValueError(f"Unknown readiness purpose {purpose!r}")
         missing, unsupported = [], []

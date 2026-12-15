@@ -25,7 +25,8 @@ __all__ = ["ENTRY_POINT_GROUP", "EnergyPlusEngine", "Engine", "available_engines
 ENTRY_POINT_GROUP = "epsm_core.engines"
 """Entry-point group under which installed packages register engine factories."""
 
-_ALIASES = {"rc": "epsm_rc", "eplus": "energyplus"}
+#: ``"rc"`` is what researchers write; ``"epsm_rc"`` is the name results store.
+_ALIASES = {"rc": "epsm_rc"}
 
 
 @runtime_checkable
@@ -208,8 +209,10 @@ def engine(name, **options):
     entry = _registered().get(key)
     if entry is None:
         hint = " Install epsm_rc to use it." if key == "epsm_rc" else ""
+        short = {stored: given for given, stored in _ALIASES.items()}
+        choices = ", ".join(repr(short.get(n, n)) for n in available_engines())
         raise ValueError(f"No simulation engine named {name!r} is installed.{hint} "
-                         f"Available: {', '.join(available_engines())}")
+                         f"Choose one of: {choices}")
     created = entry.load()(**options)
     if not isinstance(created, Engine):
         raise TypeError(f"Engine factory {entry.value!r} did not return an engine "
