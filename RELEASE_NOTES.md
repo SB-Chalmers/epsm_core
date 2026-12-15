@@ -2,6 +2,10 @@
 
 ## New
 
+- **Staged renovation walkthrough.** [A staged renovation of one house](docs/staged-renovation.md)
+  takes one house from a roof-edge outline to a two-step plan: facade and wall offsets, a
+  heated basement, existing equipment, roof boards in 2027 and a heat pump in 2032. Its
+  code runs in the test suite. (#188)
 - **Existing heat generators and ventilation units.** `measures.with_existing_equipment(
   building, renovations, design_outdoor_temperature_c=)` installs the equipment a building
   already has: its heat generator (district-heating substation or boiler, from the heating
