@@ -226,7 +226,11 @@ def test_pv_is_sized_from_the_roof_and_dhw_use_is_reduced(library, renovations):
     assert fittings.quantity == pytest.approx(flat.effective_load_reference_area_m2)
     refs = dict(fittings.factor_refs)
     assert refs["carbon_reference_id"] == "epsm-derived:dhw.low_flow_fitting_set"
-    assert json.loads(refs["carbon_reference"])["modules"]["A1A3"] == 0.2
+    # The installation carries the catalogue's own reference. Since Data 0.10 its
+    # A1-A3 is resolved per machine from EPD data, and is None until then.
+    (product,) = dhw.products
+    assert json.loads(refs["carbon_reference"])["modules"]["A1A3"] == (
+        product.carbon_reference.modules["A1A3"])
 
 
 def test_every_payload_type_has_a_resolver_and_every_operation_an_applier(library, renovations):
