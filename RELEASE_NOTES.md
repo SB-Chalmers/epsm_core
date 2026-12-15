@@ -44,6 +44,9 @@ of [#170](https://github.com/SB-Chalmers/epsm_core/issues/170)).
 
 ## New
 
+- **Short printouts.** Printing a `Footprint` gives one line with its vertex count, holes
+  and area instead of every coordinate, and printing an EnergyPlus engine ends with the
+  next step (#203).
 - **Staged renovation walkthrough.** [A staged renovation of one house](docs/staged-renovation.md)
   takes one house from a roof-edge outline to a two-step plan: facade and wall offsets, a
   heated basement, existing equipment, roof boards in 2027 and a heat pump in 2032. Its
