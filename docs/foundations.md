@@ -79,6 +79,28 @@ merged faces, split floors, settings and exposed lengths appear in
 `report.data["foundation"]` and runner `diagnostics.json`. `ground_temperature`
 is null in Kiva reports.
 
+## One-year runs and Kiva ground warm-up
+
+Core runs EnergyPlus for one year. Kiva's ground has not reached a steady
+yearly cycle by the end of that year: with Core's domain (zero flux at 40 m,
+40 m far field) the deep soil takes decades to settle. EnergyPlus 24.2 has no
+Kiva initialisation inputs that would fix this, so the run length is the only
+lever. The result is a small, known bias that Core keeps on purpose.
+
+On eight reference houses (Göteborg, Kiruna, Malmö and Stockholm, 1 to 6
+storeys, 80 to 480 m² slabs), compared with year 30 of a 30-year run:
+
+- floor heat loss in year 1 is 2 to 22 % higher than settled;
+- annual heating in year 1 is −0.1 to +6.7 % higher than settled, mean +2.9 %;
+- the error grows with slab size and shrinks with more storeys, and it depends
+  on climate, so it does not cancel between buildings or locations;
+- a 2-year run roughly halves it and a 3-year run cuts it to about a third.
+
+Core keeps one-year runs and documents the bias (decided 15 December 2026,
+[epsm_core#194](https://github.com/SB-Chalmers/epsm_core/issues/194)).
+Treat Kiva floor losses, and heating for large single-storey slabs, as a few
+per cent high. RC's ISO 13370 ground model is matched to these one-year results.
+
 ## Courtyards and multi-part zone floors
 
 EnergyPlus cannot take a floor surface with a hole, and each floor surface of a
