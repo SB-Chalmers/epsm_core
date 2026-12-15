@@ -64,6 +64,8 @@ They solve a selected layer depth without replacing its actual materials.
 
 - [Detailed guide](docs/guide.md)
 - [Physical building authoring](docs/physical-building.md)
+- [A staged renovation of one house](docs/staged-renovation.md): offsets, heated basements,
+  existing equipment and dated steps on one example
 - [Notebook lessons](demo/README.md)
 - [Usage and simulation](docs/usage.md)
 - [API guide](docs/api.md) and the Sphinx API reference
