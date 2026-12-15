@@ -138,7 +138,12 @@ def physical_elements(geometry, facade, construction_set):
             bottom_role = Role.BASEMENT_FLOOR if Role.BASEMENT_FLOOR in constructions else Role.GROUND_FLOOR
             add(f"{part.identifier}.basement_floor", bottom_role, area,
                 part_id=part.identifier, elevation_m=-geometry.basement_depth_m)
-            add(f"{part.identifier}.ground_floor", Role.GROUND_FLOOR, area,
+            # Over a heated basement the ground-level floor is an internal floor
+            # between two heated storeys; over an unheated one it is the
+            # thermal-boundary cellar ceiling.
+            ceiling_role = (Role.INTERMEDIATE_FLOOR if geometry.basement_conditioned
+                            else Role.GROUND_FLOOR)
+            add(f"{part.identifier}.ground_floor", ceiling_role, area,
                 part_id=part.identifier, elevation_m=0, boundary="Internal")
         else:
             # An explicit soil slab remains the soil boundary even when there is

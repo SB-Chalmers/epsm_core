@@ -136,6 +136,16 @@
 
 ## Changed
 
+- **The floor over a heated basement is an intermediate floor (results change).** A
+  building with a conditioned basement used to give its ground-level floor the
+  `GROUND_FLOOR` role and construction, often an insulated slab, so EnergyPlus saw a
+  second slab between two heated storeys and the material inventory counted it. That
+  floor now takes the `INTERMEDIATE_FLOOR` role and construction, as the record route
+  already did. Energy results and material inventories change for every building with a
+  heated basement; rerun catalogue cohorts that include them. Unheated basements keep the
+  `GROUND_FLOOR` cellar ceiling, and a `GROUND_FLOOR` replacement or basement-insulation
+  measure no longer touches the floor over a heated basement. (#158)
+
 - **Static package version.** The version is written in `pyproject.toml`, so tools can
   read it without building, and a test keeps it equal to `epsm_core.__version__`. The
   package metadata now carries the README, project links and classifiers, and CI installs

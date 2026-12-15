@@ -23,11 +23,11 @@ def relabel(element, role):
         component.with_changes(application=role) for component in element.components))
 
 
-def reference(roof=None, basement=False, zoning="per_storey"):
+def reference(roof=None, basement=False, zoning="per_storey", heated_basement=True):
     return Building(preset="illustrative-reference", geometry=GeometrySpec.from_footprint(
         Footprint.rectangle(10, 8), storeys=2, storey_height_m=3,
         roof=roof or RoofSpec(shape="flat"), basement_depth_m=2 if basement else 0,
-        basement_conditioned=basement, zoning=ZoningSpec(mode=zoning)))
+        basement_conditioned=basement and heated_basement, zoning=ZoningSpec(mode=zoning)))
 
 
 def material_totals(assembly):
@@ -108,10 +108,11 @@ def test_explicit_soil_slab_precedes_suspended_ground_floor(basement, route, syn
     spec = building.to_spec(Weather.from_epw(synthetic_weather))
     assert spec.envelope.ground == thermal_construction(soil)
     if basement:
+        # Over a heated basement the ground-level floor is an internal floor,
+        # not a second slab or a cellar ceiling.
         ceiling = next(e for e in building.elements if e.identifier == "main.ground_floor")
-        assert ceiling.role == Role.GROUND_FLOOR and ceiling.boundary == "Internal"
-        assert ceiling.construction == suspended
-        assert spec.envelope.basement_ceiling == thermal_construction(suspended)
+        assert ceiling.role == Role.INTERMEDIATE_FLOOR and ceiling.boundary == "Internal"
+        assert ceiling.construction == definitions[Role.INTERMEDIATE_FLOOR]
 
 
 def test_fill_missing_retains_explicit_installed_soil_choice():
@@ -141,7 +142,7 @@ def test_partial_window_replacement_retains_explicit_soil_role_and_occurrences(b
 
 
 def test_ground_floor_only_replacement_updates_basement_ceiling_without_demoting_soil():
-    building = reference(basement=True)
+    building = reference(basement=True, heated_basement=False)
     definitions = dict(building.construction_set.elements)
     definitions[Role.BASEMENT_FLOOR] = relabel(definitions[Role.EXT_WALL], Role.BASEMENT_FLOOR)
     building.construction_set = ConstructionSet(elements=definitions)
@@ -150,6 +151,17 @@ def test_ground_floor_only_replacement_updates_basement_ceiling_without_demoting
     building.assign_inputs(construction_set=ConstructionSet(elements={Role.GROUND_FLOOR: ceiling}))
     assert next(e for e in building.elements if e.identifier == "main.basement_floor") == before
     assert next(e for e in building.elements if e.identifier == "main.ground_floor").construction == ceiling
+
+
+def test_ground_floor_replacement_leaves_floor_over_heated_basement():
+    building = reference(basement=True)
+    definitions = dict(building.construction_set.elements)
+    definitions[Role.BASEMENT_FLOOR] = relabel(definitions[Role.EXT_WALL], Role.BASEMENT_FLOOR)
+    building.construction_set = ConstructionSet(elements=definitions)
+    before = next(e for e in building.elements if e.identifier == "main.ground_floor")
+    replacement = relabel(definitions[Role.TOP_FLOOR], Role.GROUND_FLOOR)
+    building.assign_inputs(construction_set=ConstructionSet(elements={Role.GROUND_FLOOR: replacement}))
+    assert next(e for e in building.elements if e.identifier == "main.ground_floor") == before
 
 
 def test_explicit_ground_floor_soil_replacement_at_grade_remains_possible():
