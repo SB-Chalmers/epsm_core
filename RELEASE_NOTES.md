@@ -108,6 +108,12 @@
 
 ## Fixed
 
+- **Roof boards insulate compact roofs.** A layer addition authored for the `ROOF` of
+  compact roofs, such as the catalogue's stone-wool roof boards, now renovates the top
+  boundary of each compact part, where before it applied to no building. Layer additions
+  limited to a roof topology now check the building's own roofs when no `roof_topology`
+  is passed, so attic loose fill no longer applies to a compact roof. A test checks that
+  every standalone catalogue candidate changes at least one reference building. (#176)
 - **Tiny window panes.** A window piece whose edges pass the 0.01001 m limit can still be
   smaller than 0.001 m², where EnergyPlus 24.2 warns "Very small surface area" and Core
   rejects the run as invalid geometry. Window placement now omits panes below 0.0011 m²

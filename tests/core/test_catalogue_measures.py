@@ -7,8 +7,9 @@ import pytest
 from epsm_data import Catalogue, RenovationCatalogue
 from epsm_data.domain.enums import BuildingElement as Role
 
-from epsm_core import Building, BuildingSnapshot, Footprint, GeometrySpec
+from epsm_core import Building, BuildingSnapshot, Footprint, GeometrySpec, Weather
 from epsm_core.measures import apply_candidates, resolve_candidate, ventilation_drivers
+from epsm_core.specs.geometry import RoofSpec
 
 
 @pytest.fixture(scope="module")
@@ -110,7 +111,7 @@ def test_ventilation_quantities_follow_geometry_and_existing_system(library, ren
 def test_installations_and_quantities_survive_snapshots_and_lineage(library, renovations):
     base = building(library)
     child = apply_candidates(base, renovations.get("upgrade_ventilation.ftx_080"),
-                             renovations.get("insulate_roof.attic_loose_stone_wool_300"))
+                             renovations.get("insulate_roof.roof_stone_wool_board_150"))
     snapshot = child.snapshot()
     assert snapshot.to_dict()["schema"] == "epsm.building/9"
     assert base.snapshot().to_dict()["schema"] == "epsm.building/8"
@@ -166,7 +167,7 @@ def test_hosts_bring_scaled_sealing_and_sealing_never_stands_alone(library, reno
     with pytest.raises(ValueError, match="cannot be applied by itself"):
         resolve_candidate(base, sealing)
     with pytest.raises(ValueError, match="cannot be applied by itself"):
-        apply_candidates(base, renovations.get("insulate_roof.attic_loose_stone_wool_300"), sealing)
+        apply_candidates(base, renovations.get("insulate_roof.roof_stone_wool_board_150"), sealing)
 
 
 def test_attic_basement_ceiling_and_interior_targets(library, renovations):
@@ -293,3 +294,70 @@ def test_a_ventilation_measure_sets_fan_power_where_a_heating_delivery_exists(li
     child = loads_only.renovate(operation)
     assert child.hvac.airflow.topology == "FTX"
     assert child.hvac.delivery.heating is None
+
+
+def test_roof_boards_insulate_a_compact_roof(library, renovations):
+    base = Building(
+        preset="illustrative-reference",
+        construction_set=library.get("mf_se03", state="existing").construction_set)
+    top = [e for e in base.elements if e.role == Role.TOP_FLOOR]
+    assert base.geometry.roof.topology == "compact"
+    assert not [e for e in base.elements if e.role == Role.ROOF]
+    child = apply_candidates(base, renovations.get("insulate_roof.roof_stone_wool_board_150"))
+    renovated = {e.identifier: e for e in child.elements}
+    for element in top:
+        before, after = element.construction, renovated[element.identifier].construction
+        assert after.application == Role.TOP_FLOOR
+        assert len(after.components) == len(before.components) + 1
+        assert after.u_value < before.u_value
+    assert {q.element_id for q in child.stages[0].material_flows.installed} == {
+        e.identifier for e in top}
+
+
+def test_roof_boards_leave_cold_attics_alone(library, renovations):
+    attic = Building(preset="illustrative-reference", geometry=GeometrySpec.from_footprint(
+        Footprint.rectangle(30, 12), storeys=4, storey_height_m=2.8,
+        roof=RoofSpec(shape="gable", pitch_deg=27, topology="cold_attic")))
+    with pytest.raises(ValueError, match="compact"):
+        apply_candidates(attic, renovations.get("insulate_roof.roof_stone_wool_board_150"))
+
+
+def reference_buildings(library):
+    """Buildings that together offer every envelope role and system a candidate targets."""
+    existing = library.get("mf_se02", state="existing").construction_set
+
+    def make(roof, **geometry):
+        return Building(preset="illustrative-reference", construction_set=existing,
+                        geometry=GeometrySpec.from_footprint(
+                            Footprint.rectangle(20, 10), storeys=2, storey_height_m=2.8,
+                            roof=roof, **geometry))
+
+    return {
+        "compact roof, unheated basement": make(RoofSpec(), basement_depth_m=2.4,
+                                                basement_conditioned=False),
+        "cold attic": Building(preset="illustrative-reference", geometry=GeometrySpec.from_footprint(
+            Footprint.rectangle(30, 12), storeys=4, storey_height_m=2.8,
+            roof=RoofSpec(shape="gable", pitch_deg=27, topology="cold_attic"))),
+        "heated basement": make(RoofSpec(), basement_depth_m=2.4, basement_conditioned=True),
+        "natural ventilation": building(library, ventilation="S"),
+    }
+
+
+def test_every_standalone_candidate_changes_a_reference_building(
+        library, renovations, synthetic_weather):
+    weather = Weather.from_epw(synthetic_weather)
+    buildings = reference_buildings(library)
+    baseline = {name: b.to_spec(weather).physical_hash() for name, b in buildings.items()}
+    ineffective = []
+    for candidate in (c for c in renovations if c.kind.standalone):
+        changed = []
+        for name, base in buildings.items():
+            try:
+                child = apply_candidates(base, candidate, design_outdoor_temperature_c=-16.0)
+            except ValueError:
+                continue
+            if child.to_spec(weather).physical_hash() != baseline[name]:
+                changed.append(name)
+        if not changed:
+            ineffective.append(candidate.candidate_id)
+    assert not ineffective, f"Candidates that change no reference building: {ineffective}"

@@ -25,10 +25,11 @@ from __future__ import annotations
 
 import json
 import logging
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 
 from epsm_data.contract import BOVERKET_REF, CARBON_REFERENCE, CARBON_REFERENCE_ID
 from epsm_data.contract import QuantityDriver as Q
+from epsm_data.domain.enums import BuildingElement as Role
 from epsm_data.renovation import (
     Airtightness,
     DHWReduction,
@@ -74,9 +75,10 @@ def _no_selectors(element_ids, candidate):
         raise ValueError(f"{candidate.candidate_id} does not target envelope elements")
 
 
-def _envelope_targets(building, candidate, element_ids):
+def _envelope_targets(building, candidate, element_ids, role=None):
     """Targets of an envelope payload: selected elements, or its default boundaries."""
     payload = candidate.payload
+    role = role or candidate.role
     selected = set(element_ids or ())
     # By default only the thermal envelope is renovated: shared party walls and
     # internal floors keep their construction. A layer addition may name other
@@ -86,12 +88,12 @@ def _envelope_targets(building, candidate, element_ids):
             and (building.geometry is None or not building.geometry.basement_depth_m
                  or building.geometry.basement_conditioned)):
         raise ValueError(f"{candidate.candidate_id} needs an unheated basement below the ground floor")
-    elements = [e for e in building.elements if e.role == candidate.role
+    elements = [e for e in building.elements if e.role == role
                 and (e.identifier in selected if selected else e.boundary in boundaries)]
     if selected - {e.identifier for e in elements}:
-        raise ValueError(f"Selected elements are not {candidate.role.value} elements")
+        raise ValueError(f"Selected elements are not {role.value} elements")
     if not elements:
-        raise ValueError(f"The building has no {candidate.role.value} elements")
+        raise ValueError(f"The building has no {role.value} elements")
     if any(e.construction is None for e in elements):
         raise ValueError("Every target needs an assigned construction")
     if len({_construction_key(e.construction) for e in elements}) != 1:
@@ -99,14 +101,62 @@ def _envelope_targets(building, candidate, element_ids):
     return elements
 
 
+def _roof_topologies(building):
+    """Roof topologies of the building's parts; empty when it has no geometry."""
+    geometry = building.geometry
+    if geometry is None:
+        return set()
+    return {(part.roof or geometry.roof).topology for part in geometry.parts}
+
+
+def _compact_roof_role(building, candidate):
+    """``TOP_FLOOR`` when a compact-roof ``ROOF`` addition must act on the top boundary.
+
+    A compact roof is one physical boundary, released as ``TOP_FLOOR`` (see
+    :func:`epsm_core.physical_geometry.construction_source_role`). A layer addition
+    authored for the ``ROOF`` of compact roofs therefore renovates the top boundary
+    of every compact part. Cold-attic weather shells keep their own ``ROOF`` role.
+    """
+    if (candidate.role == Role.ROOF and "compact" in candidate.payload.roof_topologies
+            and "compact" in _roof_topologies(building)):
+        return Role.TOP_FLOOR
+    return None
+
+
+def _compact_roof_elements(building, elements):
+    geometry = building.geometry
+    compact = {part.identifier for part in geometry.parts
+               if (part.roof or geometry.roof).topology == "compact"}
+    return [e for e in elements if e.part_id in compact]
+
+
+def _as_role(operation, role):
+    """The same construction operation, with its incoming component applied to ``role``."""
+    component = operation.component
+    return replace(operation, role=role,
+                   component=component.with_changes(application=role) if component else None)
+
+
 def resolve_layers(building, candidate, element_ids, *, roof_topology=None, **_):
     payload = candidate.payload
-    if (payload.roof_topologies and roof_topology is not None
-            and roof_topology not in payload.roof_topologies):
-        raise ValueError(f"{candidate.candidate_id} applies to {payload.roof_topologies} roofs")
-    elements = _envelope_targets(building, candidate, element_ids)
-    return Resolution(payload.operations_for(elements[0].construction),
-                      tuple(e.identifier for e in elements), envelope_drivers(elements))
+    if payload.roof_topologies:
+        topologies = {roof_topology} if roof_topology is not None else _roof_topologies(building)
+        if topologies and not topologies & set(payload.roof_topologies):
+            raise ValueError(f"{candidate.candidate_id} applies to {payload.roof_topologies} roofs")
+    role = _compact_roof_role(building, candidate)
+    if role is None:
+        elements = _envelope_targets(building, candidate, element_ids)
+        operations = payload.operations_for(elements[0].construction)
+    else:
+        elements = _envelope_targets(building, candidate, element_ids, role)
+        if not element_ids:
+            elements = _compact_roof_elements(building, elements)
+            if not elements:
+                raise ValueError("The building has no compact roof")
+        operations = tuple(_as_role(op, role)
+                           for op in payload.operations_for(elements[0].construction))
+    return Resolution(operations, tuple(e.identifier for e in elements),
+                      envelope_drivers(elements))
 
 
 def resolve_window(building, candidate, element_ids, **_):
