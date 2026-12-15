@@ -255,3 +255,15 @@ def test_projected_coordinates_give_the_same_geometry_as_local_ones():
         assert (a.facade_id, a.azimuth_deg) == (b.facade_id, b.azimuth_deg)
         assert a.length_m == pytest.approx(b.length_m)
     assert projected.scene()["report"]["origin_m"] == [X0, Y0]
+
+
+def test_skipped_and_read_features_log_shared_events(caplog):
+    data = collection(
+        feature({"type": "Polygon", "coordinates": [OUTER]}, name="a"),
+        feature({"type": "Point", "coordinates": [X0, Y0]}, name="b"),
+    )
+    with caplog.at_level("INFO", logger="epsm_core.gis"):
+        footprints_from_geojson(data, crs="EPSG:3006", skip_invalid=True)
+    events = {getattr(record, "epsm_event", None): record for record in caplog.records}
+    assert events["gis.feature.skipped"].epsm_context["source_id"].endswith("#feature/1")
+    assert events["gis.footprints.read"].epsm_details == {"footprint_count": 1}

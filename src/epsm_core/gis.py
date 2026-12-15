@@ -293,7 +293,10 @@ def footprints_from_geojson(source, *, crs=None, target_crs=None, skip_invalid=F
         except ValueError as error:
             if not skip_invalid:
                 raise ValueError(f"{label} feature {index}: {error}") from error
-            logger.warning("Skipping GeoJSON feature %d: %s", index, error)
+            logger.warning("Skipping GeoJSON feature %d: %s", index, error,
+                           extra={"epsm_event": "gis.feature.skipped",
+                                  "epsm_context": {"source_id": f"{label}#feature/{index}"},
+                                  "epsm_details": {"reason": str(error)}})
             continue
         source_id = f"{label}#feature/{index}"
         records.append((polygon, dict(feature.get("properties") or {}), source_id))
@@ -384,7 +387,9 @@ def footprint_from_osm(
         data=urlencode({"data": query}).encode(),
         headers={"User-Agent": "epsm_core-gis"},
     )
-    logger.info("Fetching OSM %s/%d via Overpass", element_type, element_id)
+    logger.info("Fetching OSM %s/%d via Overpass", element_type, element_id,
+                extra={"epsm_event": "gis.osm.fetch.started",
+                       "epsm_context": {"source_id": f"osm:{element_type}/{element_id}"}})
     with urlopen(request, timeout=timeout_s) as response:
         data = json.load(response)
     return footprint_from_overpass(
@@ -529,7 +534,10 @@ def footprints_from_file(path, *, layer=None, crs=None, target_crs=None, skip_in
         except ValueError as error:
             if not skip_invalid:
                 raise ValueError(f"{path.name} feature {index}: {error}") from error
-            logger.warning("Skipping feature %d: %s", index, error)
+            logger.warning("Skipping feature %d: %s", index, error,
+                           extra={"epsm_event": "gis.feature.skipped",
+                                  "epsm_context": {"source_id": f"{path.name}#feature/{index}"},
+                                  "epsm_details": {"reason": str(error)}})
             continue
         records.append((polygon, properties, f"{path.name}#feature/{index}"))
     return _project(records, source_crs, target_crs)
@@ -637,7 +645,9 @@ def _project(records, source_crs, target_crs):
         )
         metric = _valid_polygon(metric, source_id)
         footprints.append(GisFootprint(metric, label, _crs_label(source), source_id, properties))
-    logger.info("Read %d footprints into %s", len(footprints), label)
+    logger.info("Read %d footprints into %s", len(footprints), label,
+                extra={"epsm_event": "gis.footprints.read", "epsm_context": {"label": label},
+                       "epsm_details": {"footprint_count": len(footprints)}})
     return footprints
 
 

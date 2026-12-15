@@ -216,5 +216,8 @@ def resolve_operating_profile(profile, *, calendar=None, previous=None, **option
     result = ResolvedOperatingProfile(profile.profile_id,
         json.dumps(assumptions, sort_keys=True, separators=(",", ":"), allow_nan=False),
         operation, tuple(dict.fromkeys(requirements)), profile.source_references, source_records, profile.notes)
-    logger.debug("Resolved operating profile %s; %d requirements", profile.profile_id, len(result.requirements))
+    logger.debug("Resolved operating profile %s; %d requirements", profile.profile_id, len(result.requirements),
+                 extra={"epsm_event": "operation.profile.resolved",
+                        "epsm_context": {"profile_id": profile.profile_id},
+                        "epsm_details": {"requirement_count": len(result.requirements)}})
     return result
