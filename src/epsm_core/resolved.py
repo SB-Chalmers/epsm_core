@@ -39,6 +39,10 @@ def _freeze(value):
     return value
 
 
+def _canonical_json(value):
+    return json.dumps(value, sort_keys=True, separators=(",", ":"), allow_nan=False)
+
+
 @dataclass(frozen=True)
 class ResolvedBuildingInput:
     """Immutable JSON-backed view of resolved Core inputs.
@@ -56,7 +60,22 @@ class ResolvedBuildingInput:
         """Capture a detached portable view with an explicit format version."""
         if data.get("schema") != "epsm.resolved_building/1":
             raise ValueError("Unsupported resolved Building input schema")
-        return cls(json.dumps(data, sort_keys=True, separators=(",", ":"), allow_nan=False))
+        return cls(_canonical_json(data))
+
+    @classmethod
+    def _from_shared(cls, shared, data):
+        """``from_dict`` where each ``shared`` token string stands for its value.
+
+        Gives exactly the text ``from_dict`` would: canonical JSON of a value
+        does not depend on where it sits, so each repeated value is encoded once.
+        """
+        result = cls.from_dict(data)
+        if not shared:
+            return result
+        text = result._json
+        for token, value in shared.items():
+            text = text.replace(_canonical_json(token), _canonical_json(value))
+        return cls(text)
 
     @cached_property
     def data(self) -> Mapping:
@@ -192,6 +211,16 @@ def _resolved_input(spec, resolved, *, snapshot=None, physical=None, owners=None
                               "physical_element_id": owner.identifier if owner is not None else None,
                               "physical_component_ids": owner.component_ids if owner is not None else ()})
     _, operations, _ = resolve_zone_operations(spec, graph.zones)
+    # Hourly use schedules are large and the same object usually serves every
+    # zone: dump and encode each one once, then place its JSON text (_shared).
+    shared = {}
+
+    def use_json(use):
+        token = f"\x00shared:{id(use)}"
+        if token not in shared:
+            shared[token] = use.model_dump(mode="json")
+        return token
+
     zones = {}
     for name, zone in graph.zones.items():
         operation = operations.get(name)
@@ -199,7 +228,7 @@ def _resolved_input(spec, resolved, *, snapshot=None, physical=None, owners=None
         if physical is not None and basis == "explicit" and physical.load_reference_area_policy is not None:
             basis = physical.load_reference_area_policy
         zones[name] = {**zone,
-            "operation": operation.use.model_dump(mode="json") if operation is not None else None,
+            "operation": use_json(operation.use) if operation is not None else None,
             "airflow": operation.airflow.model_dump(mode="json") if operation is not None else None,
             "load_reference_area_m2": operation.load_reference_area_m2 if operation is not None else None,
             "load_reference_area_basis": basis,
@@ -211,7 +240,7 @@ def _resolved_input(spec, resolved, *, snapshot=None, physical=None, owners=None
                                        if not zone["conditioned"] and exchange.zone_kind == zone.get("physical_zone_kind")],
         }
     source_hash = spec.physical_hash()
-    return ResolvedBuildingInput.from_dict({
+    return ResolvedBuildingInput._from_shared(shared, {
         "schema": "epsm.resolved_building/1", "panelize": True,
         "source_id": snapshot.sha256 if snapshot is not None else source_hash,
         "source_kind": "building_snapshot" if snapshot is not None else "building_spec",
@@ -236,8 +265,8 @@ def _resolved_input(spec, resolved, *, snapshot=None, physical=None, owners=None
                        **({"thermal_bridge_delta_u_w_m2k": spec.envelope.thermal_bridge_delta_u_w_m2k}
                           if spec.envelope.thermal_bridge_delta_u_w_m2k is not None else {})},
         "operations": {
-            "use": spec.use.model_dump(mode="json"), "airflow": spec.airflow.model_dump(mode="json"),
-            "common_use": spec.common_use.model_dump(mode="json") if spec.common_use is not None else None,
+            "use": use_json(spec.use), "airflow": spec.airflow.model_dump(mode="json"),
+            "common_use": use_json(spec.common_use) if spec.common_use is not None else None,
             "common_airflow": spec.common_airflow.model_dump(mode="json") if spec.common_airflow is not None else None,
             "zone_uses": [assignment.model_dump(mode="json") for assignment in spec.zone_uses],
             "unconditioned_exchange": [exchange.model_dump(mode="json") for exchange in spec.unconditioned_exchange],

@@ -1,5 +1,7 @@
 # Unreleased
 
+- `resolve_snapshot_inputs` is about 20 % faster: each hourly use schedule is encoded once instead of once per zone, and `BuildingSnapshot.to_building()` no longer re-encodes the snapshot it came from. The resolved inputs are byte-identical (#207).
+
 - `BuildingSnapshot.quantities()` is computed once per snapshot content and shared, instead of rebuilding the Building on every call. On a six-building `Portfolio.evaluate` run with RC this saves about 12 %; results are unchanged (#204).
 
 ## Renamed or removed

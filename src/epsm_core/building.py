@@ -588,6 +588,14 @@ class Readiness:
     __str__ = __repr__
 
 
+_SNAPSHOT_SCHEMAS = frozenset(f"epsm.building/{n}" for n in range(1, 11))
+
+
+def _check_snapshot_schema(data):
+    if data.get("schema") not in _SNAPSHOT_SCHEMAS:
+        raise ValueError("Unsupported Building snapshot schema")
+
+
 @lru_cache(maxsize=128)
 def _snapshot_quantities(text):
     # A snapshot is immutable and the inventory is a tuple of frozen rows, so
@@ -604,11 +612,7 @@ class BuildingSnapshot:
 
     @classmethod
     def from_dict(cls, data):
-        if data.get("schema") not in {
-                "epsm.building/1", "epsm.building/2", "epsm.building/3", "epsm.building/4",
-                "epsm.building/5", "epsm.building/6", "epsm.building/7", "epsm.building/8",
-                "epsm.building/9", "epsm.building/10"}:
-            raise ValueError("Unsupported Building snapshot schema")
+        _check_snapshot_schema(data)
         return cls(_json(data))
 
     @property
@@ -623,7 +627,12 @@ class BuildingSnapshot:
         return json.loads(self._json)
 
     def to_building(self, building_type=None):
-        return (building_type or Building).from_dict(self.to_dict())
+        if building_type is None or building_type is Building:
+            # This snapshot is already the origin: skip encoding the data again.
+            data = self.to_dict()
+            _check_snapshot_schema(data)
+            return Building._from_dict(data, self)
+        return building_type.from_dict(self.to_dict())
 
     @logged_operation("building.spec.convert", level=10)
     def to_spec(self, weather, *, geometry_cache=None):
@@ -1698,7 +1707,11 @@ class Building:
 
     @classmethod
     def from_dict(cls, data):
-        origin = BuildingSnapshot.from_dict(data)  # checks the schema; kept as the origin below
+        return cls._from_dict(data, BuildingSnapshot.from_dict(data))
+
+    @classmethod
+    def _from_dict(cls, data, origin):
+        # ``origin`` is the snapshot of ``data``; from_dict also checks its schema.
         result = cls.empty(identifier=data["identifier"])
         # Stored elements own their historical physical identity. Loading the
         # validated fields must not invoke a newer thermal-geometry algorithm
