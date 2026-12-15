@@ -136,6 +136,10 @@
 
 ## Changed
 
+- **Publishing to PyPI.** Publishing to PyPI: tagging `v<version>` now runs
+  `.github/workflows/release.yml`, which builds the sdist and wheel, checks them with
+  twine and that the tag names the package version, and publishes them to PyPI by trusted
+  publishing (GitHub environment `pypi`, no stored token). (#140)
 - **Static package version.** The version is written in `pyproject.toml`, so tools can
   read it without building, and a test keeps it equal to `epsm_core.__version__`. The
   package metadata now carries the README, project links and classifiers, and CI installs
