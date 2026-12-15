@@ -161,12 +161,20 @@ def test_invalid_custom_inputs_raise_even_when_other_fields_are_missing(assumpti
 @pytest.mark.parametrize("name", ["sveby_residential_v2", "sveby_office_v1", "sveby_school_v1", "generic_other"])
 def test_portable_conversion_and_representation_have_no_resource_reads(name, monkeypatch):
     profile = load_operating_profile(name)
+    import importlib
+
     import epsm_data.profiles
 
     def denied(*args, **kwargs):
         pytest.fail("Conversion of loaded values must not read package resources")
 
-    monkeypatch.setattr(epsm_data.profiles, "files", denied)
+    # Data reads packaged files through epsm_data.io (data#176); older releases
+    # read them in epsm_data.profiles.
+    try:
+        reader = importlib.import_module("epsm_data.io")
+    except ImportError:
+        reader = epsm_data.profiles
+    monkeypatch.setattr(reader, "files", denied)
     resolved = resolve_operating_profile(profile)
     assert len(repr(resolved)) <= 160
     assert "\n" not in repr(resolved)
