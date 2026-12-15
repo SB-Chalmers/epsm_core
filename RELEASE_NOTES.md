@@ -120,6 +120,10 @@
 
 ## Changed
 
+- **Static package version.** The version is written in `pyproject.toml`, so tools can
+  read it without building, and a test keeps it equal to `epsm_core.__version__`. The
+  package metadata now carries the README, project links and classifiers, and CI installs
+  the built wheel in a fresh environment before a merge. (#140)
 - **EPW files are read by smhi2epw.** `Weather.from_epw`, `climate_from_epw` and
   `validate_epw_calendar` now use the shared EPSM reader, `smhi2epw.read_epw` and
   `read_epw_header`, instead of Core's own parser. smhi2epw becomes a dependency (it brings pandas, pvlib and
