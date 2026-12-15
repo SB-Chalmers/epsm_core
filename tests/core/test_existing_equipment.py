@@ -2,7 +2,6 @@
 
 import pytest
 from epsm_data import Catalogue, RenovationCatalogue
-from epsm_data.renovation.candidates import Product
 
 from epsm_core import Building, BuildingSnapshot
 from epsm_core.measures import (
@@ -18,36 +17,6 @@ if not hasattr(candidates, "HeatingSwap"):
 DVUT = -16.0
 
 
-class Renovations:
-    """The released catalogue, with existing equipment where Data does not have it yet."""
-
-    def __init__(self, catalogue):
-        self.catalogue = catalogue
-
-    def __iter__(self):
-        return iter(self.catalogue)
-
-    def get(self, candidate_id):
-        return self.catalogue.get(candidate_id)
-
-    def existing_equipment(self):
-        if hasattr(self.catalogue, "existing_equipment"):
-            return self.catalogue.existing_equipment()
-        new = {p.product_id: p for c in self.catalogue for p in c.products}
-        return {
-            "heat_generator.district_heating_substation": Product(
-                "heat_generator.district_heating_substation", "District-heating substation",
-                "heating_capacity_kw", "kW", mass_kg_per_unit=4.0, boverket_id="6000000221"),
-            "fan.exhaust_300": new["fan.exhaust_300"],
-            "ahu.ftx_300": new["ahu.ftx_300"],
-        }
-
-    def existing_heat_generator(self, carrier, fuel=None):
-        if hasattr(self.catalogue, "existing_heat_generator"):
-            return self.catalogue.existing_heat_generator(carrier, fuel=fuel)
-        return {"district_heat": "heat_generator.district_heating_substation"}.get(carrier)
-
-
 @pytest.fixture(scope="module")
 def library():
     return Catalogue.load()
@@ -55,7 +24,10 @@ def library():
 
 @pytest.fixture(scope="module")
 def renovations(library):
-    return Renovations(RenovationCatalogue.load(library))
+    catalogue = RenovationCatalogue.load(library)
+    if not hasattr(catalogue, "existing_equipment"):
+        pytest.skip("needs epsm_data with existing equipment")
+    return catalogue
 
 
 @pytest.fixture
@@ -136,3 +108,17 @@ def test_equipment_is_recorded_once_and_only_before_renovation(existing, renovat
     staged = apply_candidates(existing, renovations.get("insulate_wall.stone_wool_200"))
     with pytest.raises(ValueError, match="before any stage"):
         with_existing_equipment(staged, renovations, design_outdoor_temperature_c=DVUT)
+
+
+def test_an_unknown_fuel_leaves_the_generator_out_with_a_note(existing, renovations):
+    found, notes = existing_equipment(existing, renovations,
+                                      design_outdoor_temperature_c=DVUT, fuel="peat")
+    assert "heat_generator" not in {i.family for i in found}
+    assert any("No heat generator recorded" in note for note in notes)
+
+
+def test_existing_generator_carries_data_factor_references(existing, renovations):
+    found = with_existing_equipment(existing, renovations, design_outdoor_temperature_c=DVUT)
+    generator = next(i for i in found.installations if i.family == "heat_generator")
+    assert generator.product_id == "heat_generator.district_heating_substation"
+    assert generator.factor_refs and generator.mass_kg > 0

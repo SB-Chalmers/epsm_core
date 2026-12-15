@@ -391,8 +391,9 @@ def existing_equipment(building, renovations, *, design_outdoor_temperature_c=No
     ``renovations.existing_heat_generator(carrier, fuel=)`` and is sized in kW from the
     design heat load, as a replacement heat pump is. The ventilation unit follows the
     airflow topology (an exhaust fan for F, an air handling unit for FT and FTX) and is
-    counted per unit of the catalogue's ventilation layout. Products come from
-    ``renovations.existing_equipment()``, so each row carries Data's factor references.
+    counted per unit of the catalogue's ventilation layout. Heat generators come from
+    ``renovations.existing_equipment()`` and ventilation units from the catalogue's own
+    products, so each row carries Data's factor references.
 
     Parameters
     ----------
@@ -412,7 +413,10 @@ def existing_equipment(building, renovations, *, design_outdoor_temperature_c=No
     tuple of (tuple of Installation, tuple of str)
         The installations and a note for each piece of equipment left out.
     """
-    products = renovations.existing_equipment()
+    # Ventilation units are the catalogue's own products, so one factor serves the
+    # existing unit and its replacement.
+    products = {p.product_id: p for c in renovations for p in c.products}
+    products.update(renovations.existing_equipment())
     installations, notes = [], []
     hvac = building.hvac
     heating = None if hvac is None or hvac.delivery is None else hvac.delivery.heating
@@ -423,10 +427,12 @@ def existing_equipment(building, renovations, *, design_outdoor_temperature_c=No
         notes.append("No heat generator recorded: pass design_outdoor_temperature_c (the "
                      "site's DVUT) to size it from the design heat load")
     else:
-        product_id = renovations.existing_heat_generator(heating.carrier, fuel=fuel)
-        if product_id is None:
-            notes.append(f"No heat generator recorded for {heating.carrier} heating")
-        else:
+        try:
+            product_id = renovations.existing_heat_generator(heating.carrier, fuel=fuel)
+        except ValueError as error:
+            product_id = None
+            notes.append(f"No heat generator recorded: {error}")
+        if product_id is not None:
             drivers, _ = heating_capacity_drivers(building, design_outdoor_temperature_c)
             item = _installation(products[product_id], drivers, "existing")
             if item is not None:
