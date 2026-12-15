@@ -269,3 +269,27 @@ def test_candidates_apply_as_a_dated_stage(library, renovations):
                              year=2030)
     assert child.stages[0].year == 2030
     assert child.material_flows[0].year == 2030
+
+
+def test_a_ventilation_measure_sets_fan_power_where_a_heating_delivery_exists(library):
+    from epsm_data.profiles import HVACTemplate
+    from epsm_data.renovation import SystemOperation
+
+    template = HVACTemplate("test.ftx", {
+        "airflow": {"topology": "FTX", "mechanical_vent_l_s_m2": 0.35,
+                    "natural_exchange_ach": 0.0, "sensible_recovery_effectiveness": 0.8},
+        "delivery": {"heating": {"specific_fan_power_w_per_l_s": 0.9}}}, ("test",), ())
+    operation = SystemOperation("replace_hvac", template)
+    base = building(library)
+    heating = base.hvac.delivery.heating
+    child = base.renovate(operation)
+    assert child.hvac.delivery.heating.specific_fan_power_w_per_l_s == 0.9
+    assert child.hvac.delivery.heating.carrier == heating.carrier
+    assert child.hvac.delivery.heating.source == heating.source
+
+    loads_only = building(library)
+    loads_only.hvac = loads_only.hvac.with_changes(
+        delivery=loads_only.hvac.delivery.model_copy(update={"heating": None}))
+    child = loads_only.renovate(operation)
+    assert child.hvac.airflow.topology == "FTX"
+    assert child.hvac.delivery.heating is None

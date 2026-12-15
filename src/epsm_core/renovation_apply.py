@@ -8,10 +8,12 @@ changes the child building in place and returns the physical elements it changed
 
 from __future__ import annotations
 
+from collections.abc import Mapping
 from dataclasses import dataclass
 from uuid import uuid4
 
 from epsm_data.domain import ConstructionSet
+from epsm_data.profiles import HVACTemplate
 from epsm_data.renovation import (
     AirtightnessOperation,
     ConstructionOperation,
@@ -98,11 +100,32 @@ def apply_construction(child, operation, measure, selected):
     return set(changed)
 
 
+def _without_unattached_fan_power(template, previous):
+    """Drop a measure's fan power when the building has no heating delivery to hold it.
+
+    A ventilation measure may carry ``delivery.heating.specific_fan_power_w_per_l_s``.
+    A heating delivery needs a carrier, so the value only applies where the building
+    already declares one. Without one the building reports ideal loads only.
+    """
+    delivery = template.values.get("delivery")
+    heating = delivery.get("heating") if isinstance(delivery, Mapping) else None
+    if (not isinstance(heating, Mapping) or set(heating) != {"specific_fan_power_w_per_l_s"}
+            or (previous is not None and previous.delivery.heating is not None)):
+        return template
+    rest = {key: value for key, value in delivery.items() if key != "heating"}
+    values = {key: value for key, value in template.values.items() if key != "delivery"}
+    if rest:
+        values["delivery"] = rest
+    return HVACTemplate(template.template_id, values, template.source_references,
+                        template.notes)
+
+
 def apply_system(child, operation, measure, selected):
     from .building import HVACSystem
 
     _no_selectors(selected, "HVAC replacement")
-    child.hvac = HVACSystem.from_template(operation.template, previous=child.hvac)
+    child.hvac = HVACSystem.from_template(
+        _without_unattached_fan_power(operation.template, child.hvac), previous=child.hvac)
     return set()
 
 
