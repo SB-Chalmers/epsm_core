@@ -1,3 +1,7 @@
+# Unreleased (after the year-end release)
+
+- Resolved inputs use schema `epsm.resolved_building/2`, which stores each distinct use, with its hourly schedules, once under `uses` and refers to it by a content ID. `ResolvedBuildingInput.zones` and `.operations` still give each use in place (plus `operation_id`, `use_id` and `common_use_id`), and schema 1 is still read. Snapshot IDs and spec hashes do not change; the resolved JSON is about a third of its former size. Together with the two earlier steps, `resolve_snapshot_inputs` and reading its zones and surfaces take 49 ms instead of 97 ms on a 4-storey stand-in (#207). Schedule range checks also look each schedule up once.
+
 # Unreleased
 
 - Restoring a snapshot skips work on inputs that are already validated: equal element constructions are decoded once, the freshly decoded construction set and HVAC system are not copied again, the restored state is serialised only when `snapshot()` needs it, and unchanged use schedules are range-checked once per content. With the earlier 20 % speed-up, `resolve_snapshot_inputs` is about 1.6 times as fast as before either change, with byte-identical resolved inputs (#207).

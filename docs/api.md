@@ -39,7 +39,7 @@ Definitions live in focused `epsm_core.specs` domain modules and are re-exported
 read-only view. `resolve_building(spec)` is the advanced path for an existing
 complete `BuildingSpec`; its climate metadata is already part of the spec, so
 resolution does not require an EnergyPlus installation or read an EPW file. Both
-paths return `ResolvedBuildingInput`, schema `epsm.resolved_building/1`. See the
+paths return `ResolvedBuildingInput`, schema `epsm.resolved_building/2`. See the
 [resolved-input guide](physical-building.md#resolved-input-view) for identity,
 geometry, climate context, ownership and export semantics. The view exposes the
 supplied climate metadata without reading its weather path.
