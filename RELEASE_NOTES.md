@@ -145,7 +145,6 @@
   heated basement; rerun catalogue cohorts that include them. Unheated basements keep the
   `GROUND_FLOOR` cellar ceiling, and a `GROUND_FLOOR` replacement or basement-insulation
   measure no longer touches the floor over a heated basement. (#158)
-
 - **Publishing to PyPI.** Publishing to PyPI: tagging `v<version>` now runs
   `.github/workflows/release.yml`, which builds the sdist and wheel, checks them with
   twine and that the tag names the package version, and publishes them to PyPI by trusted
