@@ -2,6 +2,16 @@
 
 ## New
 
+- **Existing heat generators and ventilation units.** `measures.with_existing_equipment(
+  building, renovations, design_outdoor_temperature_c=)` installs the equipment a building
+  already has: its heat generator (district-heating substation or boiler, from the heating
+  carrier) in kW sized from the design heat load, and its exhaust fan or air handling unit
+  per item. Products and their factor references come from Data. Without a design
+  temperature the generator is left out and the reason is logged. A heat-pump measure now
+  removes the existing generator, and a ventilation measure the existing fan or unit, so a
+  stage's `material_flows.removed` and `end_of_life_quantities()` include them. Installation
+  rows in the material inventory now carry their product family as `role` (such as
+  `heat_pump` or `heat_generator`) in place of `installation`. (#182)
 - **Fan power from ventilation measures.** A ventilation measure whose template carries
   `delivery.heating.specific_fan_power_w_per_l_s` now sets it on the building's heating
   delivery, so delivered energy after an upgrade includes the new fans. A building
@@ -108,6 +118,12 @@
 
 ## Fixed
 
+- **Roof boards insulate compact roofs.** A layer addition authored for the `ROOF` of
+  compact roofs, such as the catalogue's stone-wool roof boards, now renovates the top
+  boundary of each compact part, where before it applied to no building. Layer additions
+  limited to a roof topology now check the building's own roofs when no `roof_topology`
+  is passed, so attic loose fill no longer applies to a compact roof. A test checks that
+  every standalone catalogue candidate changes at least one reference building. (#176)
 - **Tiny window panes.** A window piece whose edges pass the 0.01001 m limit can still be
   smaller than 0.001 m², where EnergyPlus 24.2 warns "Very small surface area" and Core
   rejects the run as invalid geometry. Window placement now omits panes below 0.0011 m²
@@ -120,6 +136,10 @@
 
 ## Changed
 
+- **Static package version.** The version is written in `pyproject.toml`, so tools can
+  read it without building, and a test keeps it equal to `epsm_core.__version__`. The
+  package metadata now carries the README, project links and classifiers, and CI installs
+  the built wheel in a fresh environment before a merge. (#140)
 - **EPW files are read by smhi2epw.** `Weather.from_epw`, `climate_from_epw` and
   `validate_epw_calendar` now use the shared EPSM reader, `smhi2epw.read_epw` and
   `read_epw_header`, instead of Core's own parser. smhi2epw becomes a dependency (it brings pandas, pvlib and

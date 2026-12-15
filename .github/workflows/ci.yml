@@ -49,6 +49,15 @@ jobs:
       run: |
         python -m pytest -q -m "not energyplus"
         python -m build --wheel
+    # The built wheel must install and import without the source tree.
+    - name: Install the wheel in a fresh environment
+      run: |
+        python -m venv "$RUNNER_TEMP/fresh"
+        "$RUNNER_TEMP/fresh/bin/python" -m pip install -q .ci/wheels/*.whl \
+          'smhi2epw @ git+https://github.com/SB-Chalmers/smhi2epw@dev' dist/epsm_core-*.whl
+        cd "$RUNNER_TEMP"
+        "$RUNNER_TEMP/fresh/bin/python" -c "import importlib.metadata as m, epsm_core; assert m.version('epsm_core') == epsm_core.__version__; print('epsm_core', epsm_core.__version__)"
+        "$RUNNER_TEMP/fresh/bin/epsm-core" --help > /dev/null
   artefacts:
     uses: SB-Chalmers/epsm_development/.github/workflows/artefact-check.yml@dev
     with:

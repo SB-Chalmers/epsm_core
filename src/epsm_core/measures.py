@@ -25,10 +25,12 @@ from __future__ import annotations
 
 import json
 import logging
-from dataclasses import dataclass
+import math
+from dataclasses import dataclass, replace
 
 from epsm_data.contract import BOVERKET_REF, CARBON_REFERENCE, CARBON_REFERENCE_ID
 from epsm_data.contract import QuantityDriver as Q
+from epsm_data.domain.enums import BuildingElement as Role
 from epsm_data.renovation import (
     Airtightness,
     DHWReduction,
@@ -38,7 +40,7 @@ from epsm_data.renovation import (
     WindowSwap,
 )
 
-from .building import Building, Installation, MeasureQuantities
+from .building import Building, Installation, MeasureQuantities, _validated_installations
 from .renovation_apply import ResolvedMeasure
 from .takeoff import (
     building_dimensions,
@@ -54,9 +56,17 @@ except ImportError:  # pragma: no cover - exercised only against older Data
     HeatingSwap = None
 
 __all__ = ["RESOLVERS", "Resolution", "apply_candidates", "building_dimensions",
+           "existing_equipment", "with_existing_equipment",
            "pv_drivers", "resolve_candidate", "resolve_sealing", "ventilation_drivers"]
 
 logger = logging.getLogger(__name__)
+
+#: Installation families a new heat generator takes out of the building.
+HEAT_GENERATOR_FAMILIES = ("heat_generator", "heat_pump")
+#: Installation families a new ventilation system takes out of the building.
+VENTILATION_FAMILIES = ("fan", "ahu")
+#: Existing ventilation unit by airflow topology; natural ventilation has none.
+EXISTING_VENTILATION_UNITS = {"F": "fan.exhaust_300", "FT": "ahu.ftx_300", "FTX": "ahu.ftx_300"}
 
 
 @dataclass(frozen=True)
@@ -67,6 +77,7 @@ class Resolution:
     targets: tuple[str, ...]
     drivers: dict
     effects: dict | None = None
+    replaces: tuple[str, ...] = ()
 
 
 def _no_selectors(element_ids, candidate):
@@ -74,9 +85,10 @@ def _no_selectors(element_ids, candidate):
         raise ValueError(f"{candidate.candidate_id} does not target envelope elements")
 
 
-def _envelope_targets(building, candidate, element_ids):
+def _envelope_targets(building, candidate, element_ids, role=None):
     """Targets of an envelope payload: selected elements, or its default boundaries."""
     payload = candidate.payload
+    role = role or candidate.role
     selected = set(element_ids or ())
     # By default only the thermal envelope is renovated: shared party walls and
     # internal floors keep their construction. A layer addition may name other
@@ -86,12 +98,12 @@ def _envelope_targets(building, candidate, element_ids):
             and (building.geometry is None or not building.geometry.basement_depth_m
                  or building.geometry.basement_conditioned)):
         raise ValueError(f"{candidate.candidate_id} needs an unheated basement below the ground floor")
-    elements = [e for e in building.elements if e.role == candidate.role
+    elements = [e for e in building.elements if e.role == role
                 and (e.identifier in selected if selected else e.boundary in boundaries)]
     if selected - {e.identifier for e in elements}:
-        raise ValueError(f"Selected elements are not {candidate.role.value} elements")
+        raise ValueError(f"Selected elements are not {role.value} elements")
     if not elements:
-        raise ValueError(f"The building has no {candidate.role.value} elements")
+        raise ValueError(f"The building has no {role.value} elements")
     if any(e.construction is None for e in elements):
         raise ValueError("Every target needs an assigned construction")
     if len({_construction_key(e.construction) for e in elements}) != 1:
@@ -99,14 +111,62 @@ def _envelope_targets(building, candidate, element_ids):
     return elements
 
 
+def _roof_topologies(building):
+    """Roof topologies of the building's parts; empty when it has no geometry."""
+    geometry = building.geometry
+    if geometry is None:
+        return set()
+    return {(part.roof or geometry.roof).topology for part in geometry.parts}
+
+
+def _compact_roof_role(building, candidate):
+    """``TOP_FLOOR`` when a compact-roof ``ROOF`` addition must act on the top boundary.
+
+    A compact roof is one physical boundary, released as ``TOP_FLOOR`` (see
+    :func:`epsm_core.physical_geometry.construction_source_role`). A layer addition
+    authored for the ``ROOF`` of compact roofs therefore renovates the top boundary
+    of every compact part. Cold-attic weather shells keep their own ``ROOF`` role.
+    """
+    if (candidate.role == Role.ROOF and "compact" in candidate.payload.roof_topologies
+            and "compact" in _roof_topologies(building)):
+        return Role.TOP_FLOOR
+    return None
+
+
+def _compact_roof_elements(building, elements):
+    geometry = building.geometry
+    compact = {part.identifier for part in geometry.parts
+               if (part.roof or geometry.roof).topology == "compact"}
+    return [e for e in elements if e.part_id in compact]
+
+
+def _as_role(operation, role):
+    """The same construction operation, with its incoming component applied to ``role``."""
+    component = operation.component
+    return replace(operation, role=role,
+                   component=component.with_changes(application=role) if component else None)
+
+
 def resolve_layers(building, candidate, element_ids, *, roof_topology=None, **_):
     payload = candidate.payload
-    if (payload.roof_topologies and roof_topology is not None
-            and roof_topology not in payload.roof_topologies):
-        raise ValueError(f"{candidate.candidate_id} applies to {payload.roof_topologies} roofs")
-    elements = _envelope_targets(building, candidate, element_ids)
-    return Resolution(payload.operations_for(elements[0].construction),
-                      tuple(e.identifier for e in elements), envelope_drivers(elements))
+    if payload.roof_topologies:
+        topologies = {roof_topology} if roof_topology is not None else _roof_topologies(building)
+        if topologies and not topologies & set(payload.roof_topologies):
+            raise ValueError(f"{candidate.candidate_id} applies to {payload.roof_topologies} roofs")
+    role = _compact_roof_role(building, candidate)
+    if role is None:
+        elements = _envelope_targets(building, candidate, element_ids)
+        operations = payload.operations_for(elements[0].construction)
+    else:
+        elements = _envelope_targets(building, candidate, element_ids, role)
+        if not element_ids:
+            elements = _compact_roof_elements(building, elements)
+            if not elements:
+                raise ValueError("The building has no compact roof")
+        operations = tuple(_as_role(op, role)
+                           for op in payload.operations_for(elements[0].construction))
+    return Resolution(operations, tuple(e.identifier for e in elements),
+                      envelope_drivers(elements))
 
 
 def resolve_window(building, candidate, element_ids, **_):
@@ -125,7 +185,8 @@ def resolve_system(building, candidate, element_ids, **_):
     if payload.from_ventilation and existing not in payload.from_ventilation:
         raise ValueError(f"{candidate.candidate_id} cannot replace {existing} ventilation")
     return Resolution((payload.operation(candidate.candidate_id, candidate.source_references),),
-                      (), ventilation_drivers(building, payload.layout, existing))
+                      (), ventilation_drivers(building, payload.layout, existing),
+                      replaces=VENTILATION_FAMILIES)
 
 
 def resolve_heating(building, candidate, element_ids, *, design_outdoor_temperature_c=None,
@@ -148,7 +209,8 @@ def resolve_heating(building, candidate, element_ids, *, design_outdoor_temperat
         raise ValueError(f"{candidate.candidate_id} is sized from the design heat load: pass "
                          "design_outdoor_temperature_c (the site's DVUT in degrees Celsius)")
     drivers, effects = heating_capacity_drivers(building, design_outdoor_temperature_c)
-    return Resolution((payload.operation(candidate.source_references),), (), drivers, effects)
+    return Resolution((payload.operation(candidate.source_references),), (), drivers, effects,
+                      replaces=HEAT_GENERATOR_FAMILIES)
 
 
 def resolve_pv(building, candidate, element_ids, **_):
@@ -241,29 +303,35 @@ def resolve_candidate(building, candidate, *, element_ids=None, measure_id=None,
     if building.effective_load_reference_area_m2 is not None:
         drivers.setdefault(Q.FLOOR_AREA_M2, building.effective_load_reference_area_m2)
     measure_id = measure_id or candidate.candidate_id
-    installations = []
-    for product in candidate.products:
-        amount = drivers.get(product.driver, 0.0) * product.quantity_per_driver
-        if amount <= 0:
-            continue
-        refs = [(BOVERKET_REF, product.boverket_id)] if product.boverket_id else []
-        reference = product.carbon_reference
-        if reference is not None:
-            # The full record travels with the occurrence, as for windows in inventory.
-            refs += [(CARBON_REFERENCE_ID, reference.identifier),
-                     (CARBON_REFERENCE, json.dumps(reference.to_dict(), sort_keys=True,
-                                                   separators=(",", ":")))]
-        installations.append(Installation(
-            f"{measure_id}.{product.product_id}", product.product_id, product.description,
-            product.unit, amount,
-            amount * product.mass_kg_per_unit if product.mass_kg_per_unit is not None else None,
-            tuple(refs), found.targets, candidate.candidate_id))
+    installations = [item for item in (
+        _installation(product, drivers, measure_id, found.targets, candidate.candidate_id)
+        for product in candidate.products) if item is not None]
     return ResolvedMeasure(
         measure_id, found.operations, found.targets, tuple(installations),
         MeasureQuantities(measure_id, candidate.candidate_id, candidate.measure_type, drivers,
                           found.effects or {}),
         getattr(candidate.payload, "retains_existing", False),
-        requires_measure_ids=tuple(h.measure_id for h in hosts))
+        requires_measure_ids=tuple(h.measure_id for h in hosts),
+        replaces_installations=found.replaces)
+
+
+def _installation(product, drivers, prefix, targets=(), candidate_id=None):
+    """One installed product sized from the drivers, or None when its amount is zero."""
+    amount = drivers.get(product.driver, 0.0) * product.quantity_per_driver
+    if amount <= 0:
+        return None
+    refs = [(BOVERKET_REF, product.boverket_id)] if product.boverket_id else []
+    reference = product.carbon_reference
+    if reference is not None:
+        # The full record travels with the occurrence, as for windows in inventory.
+        refs += [(CARBON_REFERENCE_ID, reference.identifier),
+                 (CARBON_REFERENCE, json.dumps(reference.to_dict(), sort_keys=True,
+                                               separators=(",", ":")))]
+    return Installation(
+        f"{prefix}.{product.product_id}", product.product_id, product.description,
+        product.unit, amount,
+        amount * product.mass_kg_per_unit if product.mass_kg_per_unit is not None else None,
+        tuple(refs), tuple(targets), candidate_id)
 
 
 def resolve_sealing(building, candidate, hosts):
@@ -314,3 +382,104 @@ def _construction_key(construction):
     from epsm_data.catalogue.serialization import element_to_dict
 
     return repr(element_to_dict(construction))
+
+
+def existing_equipment(building, renovations, *, design_outdoor_temperature_c=None, fuel=None):
+    """Installations for the heat generator and ventilation unit a building already has.
+
+    The heat generator comes from the heating carrier through
+    ``renovations.existing_heat_generator(carrier, fuel=)`` and is sized in kW from the
+    design heat load, as a replacement heat pump is. The ventilation unit follows the
+    airflow topology (an exhaust fan for F, an air handling unit for FT and FTX) and is
+    counted per unit of the catalogue's ventilation layout. Heat generators come from
+    ``renovations.existing_equipment()`` and ventilation units from the catalogue's own
+    products, so each row carries Data's factor references.
+
+    Parameters
+    ----------
+    building : Building
+        The building as found, before any renovation stage.
+    renovations : epsm_data.RenovationCatalogue
+        Catalogue that defines the existing-equipment products.
+    design_outdoor_temperature_c : float, optional
+        Design outdoor temperature (the site's DVUT) in degrees Celsius. Without it the
+        heat generator is left out, because its size would be a guess.
+    fuel : str, optional
+        Fuel of a ``fuel`` boiler (``oil``, ``gas`` or ``biomass``); Data's default
+        otherwise.
+
+    Returns
+    -------
+    tuple of (tuple of Installation, tuple of str)
+        The installations and a note for each piece of equipment left out.
+    """
+    # Ventilation units are the catalogue's own products, so one factor serves the
+    # existing unit and its replacement.
+    products = {p.product_id: p for c in renovations for p in c.products}
+    products.update(renovations.existing_equipment())
+    installations, notes = [], []
+    hvac = building.hvac
+    heating = None if hvac is None or hvac.delivery is None else hvac.delivery.heating
+    if heating is None or hvac.delivery.fvp is not None:
+        notes.append("No heat generator recorded: the building declares no separate "
+                     "heating delivery")
+    elif design_outdoor_temperature_c is None:
+        notes.append("No heat generator recorded: pass design_outdoor_temperature_c (the "
+                     "site's DVUT) to size it from the design heat load")
+    else:
+        try:
+            product_id = renovations.existing_heat_generator(heating.carrier, fuel=fuel)
+        except ValueError as error:
+            product_id = None
+            notes.append(f"No heat generator recorded: {error}")
+        if product_id is not None:
+            drivers, _ = heating_capacity_drivers(building, design_outdoor_temperature_c)
+            item = _installation(products[product_id], drivers, "existing")
+            if item is not None:
+                installations.append(item)
+    topology = None if hvac is None else hvac.airflow.topology
+    unit = EXISTING_VENTILATION_UNITS.get(topology)
+    if unit is not None:
+        layouts = [c.payload.layout for c in renovations
+                   if isinstance(c.payload, SystemSwap) and c.payload.layout is not None]
+        if not layouts:
+            notes.append("No ventilation unit recorded: the catalogue has no ventilation layout")
+        else:
+            floor_area = building.effective_load_reference_area_m2 or sum(
+                p["footprint_m2"] * p["storeys"] for p in building_dimensions(building))
+            airflow = (hvac.airflow.mechanical_vent_l_s_m2 or 0.0) * floor_area
+            drivers = {Q.AIRFLOW_L_S: airflow, Q.AHU_COUNT: float(
+                max(1, math.ceil(airflow / layouts[0].ahu_max_airflow_l_s)))}
+            item = _installation(products[unit], drivers, "existing")
+            if item is not None:
+                installations.append(item)
+    return tuple(installations), tuple(notes)
+
+
+def with_existing_equipment(building, renovations, *, design_outdoor_temperature_c=None,
+                            fuel=None):
+    """A copy of an unrenovated building with its existing equipment installed.
+
+    See :func:`existing_equipment`. Each piece left out is logged with the reason.
+    A heat-pump measure later removes the heat generator, and a ventilation measure the
+    fan or air handling unit, so a renovation stage records what it takes out.
+
+    Raises
+    ------
+    ValueError
+        The building already has renovation stages, or already has equipment of these
+        families.
+    """
+    if building.stages:
+        raise ValueError("Existing equipment belongs to the building as found, before any stage")
+    families = set(HEAT_GENERATOR_FAMILIES) | set(VENTILATION_FAMILIES)
+    if any(item.family in families for item in building.installations):
+        raise ValueError("The building already records a heat generator or ventilation unit")
+    installations, notes = existing_equipment(
+        building, renovations, design_outdoor_temperature_c=design_outdoor_temperature_c,
+        fuel=fuel)
+    for note in notes:
+        logger.warning(note, extra={"epsm_event": "existing_equipment.left_out"})
+    child = building.copy()
+    child._installations = _validated_installations((*building.installations, *installations))
+    return child

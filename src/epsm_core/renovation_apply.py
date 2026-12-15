@@ -29,6 +29,9 @@ class ResolvedMeasure:
 
     ``retains_existing`` keeps a replaced element's installed occurrence (a window
     upgrade). ``quantities`` carries the geometric drivers costing needs.
+    ``replaces_installations`` names installation families (the part of a product ID
+    before the first dot, such as ``heat_generator``) that the measure takes out
+    before its own installations go in.
     """
 
     measure_id: str
@@ -39,8 +42,10 @@ class ResolvedMeasure:
     retains_existing: bool = False
     requires_measure_ids: tuple[str, ...] = ()
     incompatible_measure_ids: tuple[str, ...] = ()
+    replaces_installations: tuple[str, ...] = ()
 
     def __post_init__(self):
+        object.__setattr__(self, "replaces_installations", tuple(self.replaces_installations))
         if not self.measure_id:
             raise ValueError("Resolved measures need an identity")
         if not self.operations:
