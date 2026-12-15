@@ -57,7 +57,10 @@ def test_basement_floor_targets_only_the_ground_slab(library, renovations):
     base = building(library)
     child = apply_candidates(base, renovations.get("insulate_basement.floor_eps_45_screed_50"))
     floors = [e for e in base.elements if e.role == Role.GROUND_FLOOR]
-    assert {e.boundary for e in floors} == {"Ground", "Internal"}
+    # Over a heated basement the ground-level floor is an intermediate floor.
+    assert {e.boundary for e in floors} == {"Ground"}
+    assert next(e for e in base.elements
+                if e.identifier.endswith(".ground_floor")).role == Role.INTERMEDIATE_FLOOR
     assert child.stages[0].quantities[0].measure_type == "insulate_basement"
     assert dict(child.stages[0].quantities[0].drivers)["element_area_m2"] == pytest.approx(360)
     assert {q.element_id for q in child.stages[0].material_flows.installed} == {

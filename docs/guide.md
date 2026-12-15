@@ -39,7 +39,8 @@ snapshot = building.snapshot()
 # result = run_building(building, weather=weather, directory="output/reference")
 ```
 
-See [physical authoring and renovation](../docs/physical-building.md) for targeted
+[A staged renovation of one house](staged-renovation.md) walks one example from its
+outline to a dated two-step plan. See [physical authoring and renovation](../docs/physical-building.md) for targeted
 interventions, ownership, supported geometry and migration details. The public
 `epsm.Building` adds database conversion, engine selection and combined energy/LCA
 results while inheriting this same physical model.

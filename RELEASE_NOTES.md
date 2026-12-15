@@ -44,6 +44,10 @@ of [#170](https://github.com/SB-Chalmers/epsm_core/issues/170)).
 
 ## New
 
+- **Staged renovation walkthrough.** [A staged renovation of one house](docs/staged-renovation.md)
+  takes one house from a roof-edge outline to a two-step plan: facade and wall offsets, a
+  heated basement, existing equipment, roof boards in 2027 and a heat pump in 2032. Its
+  code runs in the test suite. (#188)
 - **Existing heat generators and ventilation units.** `measures.with_existing_equipment(
   building, renovations, design_outdoor_temperature_c=)` installs the equipment a building
   already has: its heat generator (district-heating substation or boiler, from the heating
@@ -178,6 +182,19 @@ of [#170](https://github.com/SB-Chalmers/epsm_core/issues/170)).
 
 ## Changed
 
+- **The floor over a heated basement is an intermediate floor (results change).** A
+  building with a conditioned basement used to give its ground-level floor the
+  `GROUND_FLOOR` role and construction, often an insulated slab, so EnergyPlus saw a
+  second slab between two heated storeys and the material inventory counted it. That
+  floor now takes the `INTERMEDIATE_FLOOR` role and construction, as the record route
+  already did. Energy results and material inventories change for every building with a
+  heated basement; rerun catalogue cohorts that include them. Unheated basements keep the
+  `GROUND_FLOOR` cellar ceiling, and a `GROUND_FLOOR` replacement or basement-insulation
+  measure no longer touches the floor over a heated basement. (#158)
+- **Publishing to PyPI.** Publishing to PyPI: tagging `v<version>` now runs
+  `.github/workflows/release.yml`, which builds the sdist and wheel, checks them with
+  twine and that the tag names the package version, and publishes them to PyPI by trusted
+  publishing (GitHub environment `pypi`, no stored token). (#140)
 - **Static package version.** The version is written in `pyproject.toml`, so tools can
   read it without building, and a test keeps it equal to `epsm_core.__version__`. The
   package metadata now carries the README, project links and classifiers, and CI installs

@@ -141,8 +141,15 @@ def test_asymmetric_basement_floor_is_one_owner_with_reciprocal_layers(
     from epsm_core.compiler import EnergyPlusCompiler
 
     building = model(zoning=ZoningSpec(mode="per_storey"))
-    # The illustrative floor has distinct insulation and concrete layers, so a
+    # The floor over a heated basement is an intermediate floor. Give it the
+    # illustrative slab's distinct insulation and concrete layers, so a
     # direction error is observable rather than hidden by a symmetric recipe.
+    slab = building.construction_set.elements[Role.GROUND_FLOOR]
+    floor = slab.with_changes(application=Role.INTERMEDIATE_FLOOR, components=tuple(
+        component.with_changes(application=Role.INTERMEDIATE_FLOOR)
+        for component in slab.components))
+    building.assign_inputs(construction_set=ConstructionSet(
+        elements={Role.INTERMEDIATE_FLOOR: floor}))
     weather = Weather.from_epw(synthetic_weather)
     resolved = building.resolve(weather)
     interface = [face for face in resolved.surfaces
