@@ -1,5 +1,7 @@
 # Unreleased
 
+- `BuildingSnapshot.quantities()` is computed once per snapshot content and shared, instead of rebuilding the Building on every call. On a six-building `Portfolio.evaluate` run with RC this saves about 12 %; results are unchanged (#204).
+
 ## Renamed or removed
 
 The top level of `epsm_core` is now a short list: `Building`, `BuildingSnapshot`,

@@ -12,6 +12,7 @@ import json
 import logging
 import math
 from dataclasses import dataclass, field, replace
+from functools import lru_cache
 from typing import Literal
 from uuid import UUID, uuid4
 
@@ -587,6 +588,14 @@ class Readiness:
     __str__ = __repr__
 
 
+@lru_cache(maxsize=128)
+def _snapshot_quantities(text):
+    # A snapshot is immutable and the inventory is a tuple of frozen rows, so
+    # LCA and cost code that asks the same state several times shares one result
+    # instead of rebuilding the Building each time.
+    return BuildingSnapshot(text).to_building().quantities()
+
+
 @dataclass(frozen=True)
 class BuildingSnapshot:
     """Deep immutable resolved physical state, stored as canonical JSON."""
@@ -628,7 +637,8 @@ class BuildingSnapshot:
         return resolve_snapshot(self, weather, geometry_cache=geometry_cache)
 
     def quantities(self):
-        return self.to_building().quantities()
+        """Material inventory of this state; equal snapshots share one result."""
+        return _snapshot_quantities(self._json)
 
     def __repr__(self):
         return bounded_summary(type(self).__name__, format="epsm.building",
