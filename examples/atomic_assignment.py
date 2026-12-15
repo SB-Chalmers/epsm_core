@@ -2,7 +2,8 @@
 
 from epsm_data import HVACTemplate
 
-from epsm_core import Building, Footprint, HVACSystem
+from epsm_core import Building, Footprint
+from epsm_core.building import HVACSystem
 
 
 def main():

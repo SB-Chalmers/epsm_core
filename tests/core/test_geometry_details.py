@@ -3,16 +3,9 @@ import math
 import numpy as np
 import pytest
 
-from epsm_core import (
-    ApartmentLayoutSpec,
-    BalconySpec,
-    EnergyPlusCompiler,
-    FacadeOverride,
-    Footprint,
-    OverhangSpec,
-    RoofSpec,
-    WindowLayoutSpec,
-)
+from epsm_core import Footprint
+from epsm_core.compiler import EnergyPlusCompiler
+from epsm_core.specs import ApartmentLayoutSpec, BalconySpec, FacadeOverride, OverhangSpec, RoofSpec, WindowLayoutSpec
 from epsm_core.facades import window_rectangles
 from epsm_core.quantities import quantity_takeoff
 from epsm_core.scene import scene_data
@@ -170,7 +163,7 @@ def test_pitched_roofs(building, energyplus, shape, courtyard):
         geometry=b.geometry.updated(parts=(part,), roof=RoofSpec(shape=shape)),
     )
     if courtyard:
-        from epsm_core import GroundTemperatureSpec
+        from epsm_core.specs import GroundTemperatureSpec
         b = b.updated(envelope=b.envelope.updated(ground_temperature=GroundTemperatureSpec()))
     m, r = EnergyPlusCompiler(energyplus).compile(b)
     assert r.data["validation"]["status"] == "passed"
@@ -387,7 +380,7 @@ def test_layout_coverage_and_access_without_engine():
     "shape,roof,orientation", [("l", "gable", 45), ("u", "hip", 0), ("u", "hip", 90)]
 )
 def test_concave_roof_shell_regressions(building, energyplus, shape, roof, orientation):
-    from epsm_core import GeometrySpec
+    from epsm_core.specs import GeometrySpec
 
     pytest.importorskip("py_straight_skeleton")
     footprint = (
@@ -407,7 +400,7 @@ def test_concave_roof_shell_regressions(building, energyplus, shape, roof, orien
 
 @pytest.mark.parametrize("orientation", [0, 45, 90])
 def test_u_shape_apartment_topology_regression(building, energyplus, orientation):
-    from epsm_core import GeometrySpec
+    from epsm_core.specs import GeometrySpec
     from epsm_core.surface_checks import validate_surfaces
 
     pytest.importorskip("py_straight_skeleton")
@@ -433,7 +426,7 @@ def test_u_shape_apartment_topology_regression(building, energyplus, orientation
 
 
 def test_party_wall_layout_fallback_and_scene_zone(building, energyplus):
-    from epsm_core import PartyWall
+    from epsm_core.specs import PartyWall
 
     b = residential_building(building)
     b = b.updated(
@@ -469,7 +462,7 @@ def test_party_wall_layout_fallback_and_scene_zone(building, energyplus):
 def test_layout_failure_reruns_all_disconnected_components_per_storey(building, energyplus):
     from shapely.affinity import translate
 
-    from epsm_core import BuildingPart
+    from epsm_core.specs import BuildingPart
 
     pytest.importorskip("py_straight_skeleton")
     b = residential_building(building)

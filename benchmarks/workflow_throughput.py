@@ -15,7 +15,8 @@ root, source, campaign = Path(sys.argv[1]).resolve(), sys.argv[2], sys.argv[3]
 sys.path.insert(0, source)
 os.environ["OMP_NUM_THREADS"] = os.environ["EP_OMP_NUM_THREADS"] = "1"
 
-from epsm_core import BuildingSpec, EnergyPlusRunner
+from epsm_core.runner import EnergyPlusRunner
+from epsm_core.specs import BuildingSpec
 
 runner = EnergyPlusRunner("/Applications/OpenStudio-3.9.0/EnergyPlus/energyplus")
 specs = [

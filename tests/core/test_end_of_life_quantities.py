@@ -1,16 +1,13 @@
 """Whole-building quantities still in place, for end-of-life accounting (#132)."""
 
 import pytest
-from epsm_data import Catalogue, RenovationCatalogue, SystemOperation, reference_hvac_template
+from epsm_data import Catalogue, RenovationCatalogue
+from epsm_data.catalogue import reference_hvac_template
+from epsm_data.renovation import SystemOperation
 
-from epsm_core import (
-    Building,
-    EndOfLifeInventory,
-    Footprint,
-    GeometrySpec,
-    InPlaceQuantity,
-    MaterialQuantity,
-)
+from epsm_core import Building, Footprint
+from epsm_core.inventory import EndOfLifeInventory, InPlaceQuantity, MaterialQuantity
+from epsm_core.specs import GeometrySpec
 from epsm_core.measures import apply_candidates
 
 

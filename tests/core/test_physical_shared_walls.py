@@ -2,7 +2,8 @@
 import pytest
 from epsm_data.domain.enums import BuildingElement as Role
 
-from epsm_core import Building, BuildingPart, Footprint, PartyWall, Weather
+from epsm_core import Building, Footprint, Weather
+from epsm_core.specs import BuildingPart, PartyWall
 from epsm_core.specs import GeometrySpec, ZoningSpec
 
 
@@ -98,7 +99,7 @@ def test_same_domain_attached_parts_have_one_shared_inventory_owner(synthetic_we
 
 
 def test_public_contact_detection_uses_partial_collinear_overlap_and_height():
-    from epsm_core import PartyWallNeighbor
+    from epsm_core.specs import PartyWallNeighbor
 
     geometry = model().geometry
     neighbor = PartyWallNeighbor(identifier="next", footprint=Footprint(
@@ -140,7 +141,7 @@ def test_unequal_attached_parts_keep_shared_wall_once_and_outdoor_remnant(mode, 
 
 
 def test_contact_detection_rejects_point_touch_overlap_and_nonparallel_nearness():
-    from epsm_core import PartyWallNeighbor
+    from epsm_core.specs import PartyWallNeighbor
 
     geometry = model().geometry
     shapes = (
@@ -155,7 +156,7 @@ def test_contact_detection_rejects_point_touch_overlap_and_nonparallel_nearness(
 
 
 def test_explicit_gap_tolerance_is_recorded_contact_assumption():
-    from epsm_core import PartyWallNeighbor
+    from epsm_core.specs import PartyWallNeighbor
 
     geometry = model().geometry
     neighbor = PartyWallNeighbor(identifier="next", footprint=Footprint(
@@ -201,7 +202,8 @@ def test_contact_changes_geometry_cache_identity(synthetic_weather):
 
 @pytest.mark.parametrize("mode", ("whole_building", "per_storey"))
 def test_shared_parts_compile_nominal_inventory_without_duplicate_wall(mode, synthetic_weather, energyplus):
-    from epsm_core import EnergyPlusCompiler, quantity_takeoff
+    from epsm_core.compiler import EnergyPlusCompiler
+    from epsm_core.quantities import quantity_takeoff
 
     building = model()
     wing = BuildingPart(identifier="wing", footprint=Footprint(
@@ -219,7 +221,7 @@ def test_shared_parts_compile_nominal_inventory_without_duplicate_wall(mode, syn
 
 
 def test_partial_contact_energyplus_surfaces_are_adiabatic_and_window_free(synthetic_weather, energyplus):
-    from epsm_core import EnergyPlusCompiler
+    from epsm_core.compiler import EnergyPlusCompiler
 
     building = model()
     building.geometry = building.geometry.updated(party_walls=(party(start_m=2, end_m=8, top_m=4),))

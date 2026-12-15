@@ -2,7 +2,7 @@
 
 import pytest
 
-from epsm_core import ScheduleSpec
+from epsm_core.specs import ScheduleSpec
 from epsm_core.compiler import EnergyPlusCompiler
 
 

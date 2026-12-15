@@ -1,20 +1,13 @@
 """Resolved inputs commit together without changing the physical geometry."""
 
 import pytest
-from epsm_data import ConstructionOperation
+from epsm_data.renovation import ConstructionOperation
 from epsm_data.domain import ConstructionSet
 from epsm_data.domain.enums import BuildingElement as Role
 
-from epsm_core import (
-    Building,
-    Equipment,
-    FacadeOverride,
-    Footprint,
-    FVPSpec,
-    GlazingSpec,
-    InputAssignmentReport,
-    SourceRecord,
-)
+from epsm_core import Building, Footprint
+from epsm_core.building import Equipment, InputAssignmentReport
+from epsm_core.specs import FacadeOverride, FVPSpec, GlazingSpec, SourceRecord
 
 
 def wall(building):

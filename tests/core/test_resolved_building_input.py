@@ -5,20 +5,10 @@ from pathlib import Path
 
 import pytest
 
-from epsm_core import (
-    Building,
-    BuildingPart,
-    BalconySpec,
-    EnergyPlusCompiler,
-    FacadeOverride,
-    Footprint,
-    OverhangSpec,
-    Weather,
-    WindowLayoutSpec,
-    ZoneUseSpec,
-    ZoningSpec,
-    resolve_building,
-)
+from epsm_core import Building, Footprint, Weather
+from epsm_core.compiler import EnergyPlusCompiler
+from epsm_core.resolved import resolve_building
+from epsm_core.specs import BuildingPart, BalconySpec, FacadeOverride, OverhangSpec, WindowLayoutSpec, ZoneUseSpec, ZoningSpec
 
 
 def test_spec_resolution_is_deterministic_and_does_not_read_weather_files(

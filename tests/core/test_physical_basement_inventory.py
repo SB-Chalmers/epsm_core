@@ -4,15 +4,8 @@ import pytest
 from epsm_data.domain import ConstructionSet
 from epsm_data.domain.enums import BuildingElement as Role
 
-from epsm_core import (
-    Building,
-    BuildingPart,
-    Footprint,
-    GeometrySpec,
-    PartyWall,
-    Weather,
-    ZoningSpec,
-)
+from epsm_core import Building, Footprint, Weather
+from epsm_core.specs import BuildingPart, GeometrySpec, PartyWall, ZoningSpec
 
 
 def model(**changes):
@@ -145,7 +138,7 @@ def test_legacy_basement_interface_requires_explicit_geometry_regeneration():
 def test_asymmetric_basement_floor_is_one_owner_with_reciprocal_layers(
     synthetic_weather, energyplus,
 ):
-    from epsm_core import EnergyPlusCompiler
+    from epsm_core.compiler import EnergyPlusCompiler
 
     building = model(zoning=ZoningSpec(mode="per_storey"))
     # The floor over a heated basement is an intermediate floor. Give it the

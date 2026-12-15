@@ -7,7 +7,8 @@ import pytest
 from epsm_data import Catalogue, RenovationCatalogue
 from jsonschema import ValidationError
 
-from epsm_core import Building, Footprint, GeometrySpec, SimulationResult
+from epsm_core import Building, Footprint, SimulationResult
+from epsm_core.specs import GeometrySpec
 from epsm_core.parity import parity_buildings
 from epsm_core.schemas import (
     building_schema,

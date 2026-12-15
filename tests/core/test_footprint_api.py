@@ -3,15 +3,11 @@
 import pytest
 from shapely.geometry import MultiPolygon, Polygon
 
-from epsm_core import (
-    AddInsulation,
-    EnergyPlusCompiler,
-    Footprint,
-    GeometrySpec,
-    GroundTemperatureSpec,
-    apply_renovation,
-    quantity_takeoff,
-)
+from epsm_core import Footprint
+from epsm_core.compiler import EnergyPlusCompiler
+from epsm_core.quantities import quantity_takeoff
+from epsm_core.renovation import AddInsulation, apply_renovation
+from epsm_core.specs import GeometrySpec, GroundTemperatureSpec
 
 
 def test_polygon_and_multipolygon_preserve_geometry():

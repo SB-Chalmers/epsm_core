@@ -27,7 +27,8 @@ def test_buildings_without_a_year_keep_their_snapshot_schema_and_hash():
 
 
 def test_renovated_children_keep_the_construction_year():
-    from epsm_data import SystemOperation, reference_hvac_template
+    from epsm_data.catalogue import reference_hvac_template
+    from epsm_data.renovation import SystemOperation
 
     building = Building(preset="illustrative-reference", construction_year=1965)
     child = building.renovate(SystemOperation("replace_hvac", reference_hvac_template()),

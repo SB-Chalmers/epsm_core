@@ -61,7 +61,8 @@ the channel definitions and validation budgets.
 ## Geometry and facade selection
 
 ```python
-from epsm_core import Footprint, GeometrySpec, ZoningSpec
+from epsm_core import Footprint
+from epsm_core.specs import GeometrySpec, ZoningSpec
 
 geometry = GeometrySpec.from_footprint(
     Footprint.rectangle(30, 20),
@@ -75,7 +76,7 @@ south = [f for f in geometry.facades() if 135 <= f.azimuth_deg < 225]
 Supply either `storey_elevations_m` or the `storeys`/`storey_height_m` pair. Use explicit `BuildingPart` objects for unequal-height wings. Directions from the catalog already account for scene orientation; resolve selections to IDs instead of introducing another override-precedence mechanism.
 
 ```python
-from epsm_core import FacadeOverride, WindowLayoutSpec
+from epsm_core.specs import FacadeOverride, WindowLayoutSpec
 
 # building is an existing BuildingSpec.
 # building = building.updated(facade=building.facade.updated(
@@ -87,7 +88,9 @@ from epsm_core import FacadeOverride, WindowLayoutSpec
 ## Context and compilation
 
 ```python
-from epsm_core import synthetic_context, CompilerSettings, HourlyOutputRequest, EnergyPlusRunner
+from epsm_core.context import synthetic_context
+from epsm_core.runner import EnergyPlusRunner
+from epsm_core.settings import CompilerSettings, HourlyOutputRequest
 
 context = synthetic_context(geometry, preset="urban_lowrise_dense", seed=17)
 settings = CompilerSettings(hourly_outputs=(

@@ -3,13 +3,8 @@
 import pytest
 from shapely.geometry import MultiPolygon, Polygon, box
 
-from epsm_core import (
-    BalconySpec,
-    FacadeOverride,
-    FootprintCleanupSpec,
-    GeometryPolicy,
-    GeometrySpec,
-)
+from epsm_core.preparation import GeometryPolicy
+from epsm_core.specs import BalconySpec, FacadeOverride, FootprintCleanupSpec, GeometrySpec
 from epsm_core.inspection import geometry_scene
 from epsm_core.preparation import (
     component_contacts_preserved,
@@ -72,7 +67,7 @@ def test_invalid_source_does_not_acquire_a_reliable_outline_metric():
 
 @pytest.mark.parametrize("reference", ["balcony", "override"])
 def test_compile_and_preview_protect_source_edge_references(building, energyplus, reference):
-    from epsm_core import EnergyPlusCompiler
+    from epsm_core.compiler import EnergyPlusCompiler
 
     geometry = GeometrySpec.from_footprint(
         Polygon([(0, 0), (5, 0), (10, 0), (10, 8), (0, 8)]), storeys=1, storey_height_m=3

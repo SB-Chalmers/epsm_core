@@ -3,18 +3,9 @@
 import copy
 import json
 
-from epsm_core import (
-    Building,
-    BuildingSnapshot,
-    ConstructionSpec,
-    EnergyPlusCompiler,
-    Footprint,
-    FoundationSpec,
-    GroundTemperatureSpec,
-    LayerSpec,
-    MaterialSpec,
-    Weather,
-)
+from epsm_core import Building, BuildingSnapshot, Footprint, Weather
+from epsm_core.compiler import EnergyPlusCompiler
+from epsm_core.specs import ConstructionSpec, FoundationSpec, GroundTemperatureSpec, LayerSpec, MaterialSpec
 
 
 def kiva_inputs(**changes):

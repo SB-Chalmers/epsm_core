@@ -3,22 +3,22 @@
 import argparse
 from pathlib import Path
 
-from epsm_core import (
+from epsm_core import Footprint
+from epsm_core.builder import BuildingBuilder
+from epsm_core.specs import (
     AirflowSpec,
-    BuildingBuilder,
     BuildingPart,
     ConstructionSpec,
     EnvelopeSpec,
     FacadeSpec,
-    Footprint,
     GeometrySpec,
     GlazingSpec,
     LayerSpec,
     MaterialSpec,
     ScheduleSpec,
     UseSpec,
-    climate_from_epw,
 )
+from epsm_core.weather import climate_from_epw
 
 
 def example_spec(epw):

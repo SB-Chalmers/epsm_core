@@ -215,7 +215,7 @@ def _lift_sliver_attic_walls(faces, polygon, part_id, base):
                     raise ValueError(
                         f"Attic wall of {part_id} has area {area:.2g} m2 on a "
                         f"{length:.3f} m footprint edge; run "
-                        "epsm_core.prepare_geometry and review its acceptance"
+                        "epsm_core.preparation.prepare_geometry and review its acceptance"
                     )
                 continue
             for xy in plan:
@@ -510,7 +510,7 @@ def roof_faces(polygon, roof, base, orientation=0):
         if max(point[2] for point in v) - base <= 1e-8:
             raise ValueError(
                 "Pitched roof facet has zero attic clearance after generated-edge "
-                "handling; run epsm_core.prepare_geometry and review its acceptance"
+                "handling; run epsm_core.preparation.prepare_geometry and review its acceptance"
             )
         area, normal, _ = properties(np.array(v))
         if normal[2] < 0:

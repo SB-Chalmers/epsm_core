@@ -5,7 +5,8 @@ from pathlib import Path
 
 import pytest
 
-from epsm_core import EnergyPlusRunner, GeometrySpec
+from epsm_core.runner import EnergyPlusRunner
+from epsm_core.specs import GeometrySpec
 from epsm_core.pipeline import resolve_geometry
 from epsm_core.roofs import _unsplit_convex_attic_wall
 from epsm_core.surface_checks import properties

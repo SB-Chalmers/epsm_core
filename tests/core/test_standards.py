@@ -1,6 +1,6 @@
 from profile_inputs import residential_converter
 
-from epsm_core import BuildingBuilder
+from epsm_core.builder import BuildingBuilder
 
 
 def test_bundled_sveby_profile_matches_reviewed_values():

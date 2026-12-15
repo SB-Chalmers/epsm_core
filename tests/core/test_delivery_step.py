@@ -6,14 +6,8 @@ import numpy as np
 import pytest
 
 import epsm_core.pv
-from epsm_core import (
-    DeliverySpec,
-    FVPSpec,
-    HeatingDeliverySpec,
-    PVSpec,
-    ScheduleSpec,
-    apply_delivery,
-)
+from epsm_core import apply_delivery
+from epsm_core.specs import DeliverySpec, FVPSpec, HeatingDeliverySpec, PVSpec, ScheduleSpec
 from epsm_core.delivery import fvp_delivery
 from epsm_core.heating_delivery import heating_delivery
 

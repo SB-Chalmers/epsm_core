@@ -3,7 +3,8 @@
 from dataclasses import replace
 
 import pytest
-from epsm_data import ConstructionOperation, RenovationMeasure
+from epsm_data import RenovationMeasure
+from epsm_data.renovation import ConstructionOperation
 from epsm_data.domain.enums import BuildingElement as Role
 
 from epsm_core import Building

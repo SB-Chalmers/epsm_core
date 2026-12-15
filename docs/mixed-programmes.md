@@ -6,7 +6,7 @@ concept follows [Honeybee ProgramType.average](https://www.ladybug.tools/honeybe
 It uses EPSM's own validated specs and compiler, without a Honeybee dependency.
 
 ```python
-from epsm_core import ProgramBlend, ProgramComponent
+from epsm_core.programs import ProgramBlend, ProgramComponent
 
 # residential_use/office_use and their airflow specs are explicit source-backed
 # inputs (for example the Sveby loaders); no programme is inferred from geometry.

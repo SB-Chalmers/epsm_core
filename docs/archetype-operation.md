@@ -33,8 +33,9 @@ separate. In particular, school airing 4 kWh/m² is never converted into leakage
 ## Calendar and zone inputs
 
 ```python
-from epsm_data import select_operating_profile
-from epsm_core import AirflowSpec, UseSpec, resolve_operating_profile
+from epsm_data.profiles import select_operating_profile
+from epsm_core.profile_resolution import resolve_operating_profile
+from epsm_core.specs import AirflowSpec, UseSpec
 
 # active_dates and calendar_source come from reviewed project observations.
 profile = select_operating_profile("school", version="1.0")

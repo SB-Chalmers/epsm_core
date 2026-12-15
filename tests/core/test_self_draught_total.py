@@ -1,7 +1,7 @@
 """A measured total air change nets off this building's envelope infiltration."""
 import pytest
 
-from epsm_core import natural_exchange_for_total, with_self_draught_total
+from epsm_core.self_draught import natural_exchange_for_total, with_self_draught_total
 from epsm_core.self_draught import MINIMUM_NATURAL_EXCHANGE_ACH
 from epsm_core.specs.physics import AirflowSpec
 

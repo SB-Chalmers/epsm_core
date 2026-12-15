@@ -6,7 +6,7 @@ results and physical/run hashes; do not combine old and new results without
 identifying their foundation method.
 
 ```python
-from epsm_core import FoundationSpec, GroundTemperatureSpec
+from epsm_core.specs import FoundationSpec, GroundTemperatureSpec
 
 # Default for a new envelope; measured site properties can replace these values.
 foundation = FoundationSpec(

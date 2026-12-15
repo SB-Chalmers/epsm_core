@@ -56,8 +56,8 @@ standard and authored profiles. Conversion of a loaded profile reads no files an
 does not select another catalogue record:
 
 ```python
-from epsm_data import select_operating_profile
-from epsm_core import resolve_operating_profile
+from epsm_data.profiles import select_operating_profile
+from epsm_core.profile_resolution import resolve_operating_profile
 
 profile = select_operating_profile("multi_family")
 resolved = resolve_operating_profile(profile, calendar={"calendar_year": 2024})
@@ -95,7 +95,7 @@ definitions.
 BEN normal-use DHW remains an explicit partial choice:
 
 ```python
-from epsm_data import select_dhw_profile
+from epsm_data.profiles import select_dhw_profile
 
 ben = select_dhw_profile("multi_family", purpose="epc_normal_use")
 dhw = resolve_operating_profile(ben, previous=operation)
@@ -115,8 +115,10 @@ area is inferred. Weather and geometry remain outside this conversion.
 Select definitions in Data and resolve their physical inputs in Core:
 
 ```python
-from epsm_data import select_operating_profile
-from epsm_core import BuildingBuilder, SvebyResidentialSpec, resolve_operating_profile
+from epsm_data.profiles import select_operating_profile
+from epsm_core.builder import BuildingBuilder
+from epsm_core.profile_resolution import resolve_operating_profile
+from epsm_core.standards import SvebyResidentialSpec
 
 definition = select_operating_profile("multi_family", version="2.0")
 resolved = resolve_operating_profile(definition, calendar={"calendar_year": 2024})
@@ -182,8 +184,8 @@ Select the appropriate reporting basis in the workflow; loading a profile does
 not establish actual consumption or regulatory compliance.
 
 ```python
-from epsm_data import select_dhw_profile, select_operating_profile
-from epsm_core import resolve_operating_profile
+from epsm_data.profiles import select_dhw_profile, select_operating_profile
+from epsm_core.profile_resolution import resolve_operating_profile
 
 previous = resolve_operating_profile(
     select_operating_profile("multi_family"), calendar={"calendar_year": 2024},

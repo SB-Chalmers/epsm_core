@@ -8,6 +8,6 @@ one renovation step. Material quantities feed life-cycle assessment.
 
 .. autofunction:: epsm_core.measures.resolve_candidate
 
-.. autoclass:: epsm_core.MaterialQuantity
+.. autoclass:: epsm_core.inventory.MaterialQuantity
 
-.. autoclass:: epsm_core.MaterialFlows
+.. autoclass:: epsm_core.inventory.MaterialFlows

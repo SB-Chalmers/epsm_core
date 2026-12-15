@@ -10,11 +10,13 @@ from pathlib import Path
 
 import pytest
 
-from epsm_core import Building, EnergyPlusCompiler, Footprint, GeometrySpec
+from epsm_core import Building, Footprint
+from epsm_core.compiler import EnergyPlusCompiler
+from epsm_core.specs import GeometrySpec
 
 
 def test_scene_preserves_polygons_openings_and_source_metadata():
-    from epsm_core import scene_data
+    from epsm_core.scene import scene_data
 
     def face(points, **fields):
         return dict(
@@ -67,7 +69,7 @@ def test_scene_preserves_polygons_openings_and_source_metadata():
 
 
 def test_scene_rejects_relative_coordinates():
-    from epsm_core import scene_data
+    from epsm_core.scene import scene_data
 
     with pytest.raises(ValueError, match="World"):
         scene_data({"GlobalGeometryRules": {"rules": {"coordinate_system": "Relative"}}})
@@ -98,7 +100,7 @@ def _wall_with_openings(ranges):
 
 
 def test_scene_rejects_openings_outside_parent_without_clipping():
-    from epsm_core import scene_data
+    from epsm_core.scene import scene_data
 
     model = _wall_with_openings([(3, 5)])
     original = deepcopy(model)
@@ -108,7 +110,7 @@ def test_scene_rejects_openings_outside_parent_without_clipping():
 
 
 def test_scene_rejects_positive_opening_overlap_without_merging():
-    from epsm_core import scene_data
+    from epsm_core.scene import scene_data
 
     model = _wall_with_openings([(1, 3), (2, 3.5)])
     original = deepcopy(model)
@@ -118,7 +120,7 @@ def test_scene_rejects_positive_opening_overlap_without_merging():
 
 
 def test_scene_preserves_adjacent_opening_rings_and_net_area():
-    from epsm_core import scene_data
+    from epsm_core.scene import scene_data
 
     data = scene_data(_wall_with_openings([(0.5, 2), (2, 3.5)]))
     wall = next(obj for obj in data["objects"] if obj["name"] == "wall")
@@ -144,7 +146,7 @@ def test_scene_exports_need_no_files_engine_server_or_browser(monkeypatch, build
     monkeypatch.setattr(webbrowser, "open", forbidden)
     monkeypatch.setattr(EnergyPlusCompiler, "__init__", forbidden)
 
-    from epsm_core import geometry_scene_data
+    from epsm_core.inspection import geometry_scene_data
 
     assert geometry.scene() == geometry_scene_data(geometry)
     assert building.scene() == building.geometry.scene(
@@ -169,7 +171,7 @@ def test_physical_scene_requires_geometry_only():
 def test_scene_schema_and_source_frame_are_shared_json_contracts():
     from jsonschema import Draft202012Validator
 
-    from epsm_core import scene_schema
+    from epsm_core.scene import scene_schema
 
     geometry = GeometrySpec.from_footprint(
         Footprint(exterior=((100, 200), (112, 200), (112, 208), (100, 208))),
@@ -212,7 +214,7 @@ def test_core_import_does_not_load_presentation_dependencies():
 
 
 def test_scene_reports_each_zone_use_with_exact_names_over_kinds(building):
-    from epsm_core import ZoneUseSpec
+    from epsm_core.specs import ZoneUseSpec
 
     shop = building.use.updated(occupancy_category="non_residential")
     flats = building.use.updated(occupancy_category="residential")
@@ -229,7 +231,7 @@ def test_scene_reports_each_zone_use_with_exact_names_over_kinds(building):
 
 
 def test_physical_building_scene_reports_zone_uses(building):
-    from epsm_core import ZoneUseSpec
+    from epsm_core.specs import ZoneUseSpec
 
     geometry = GeometrySpec.from_footprint(Footprint.rectangle(12, 8), storeys=2, storey_height_m=3)
     physical = Building.empty(geometry=geometry)

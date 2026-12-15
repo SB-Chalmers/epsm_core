@@ -18,17 +18,8 @@ import numpy as np
 from matplotlib.patches import Patch, Polygon
 from mpl_toolkits.mplot3d.art3d import Poly3DCollection
 
-from epsm_core import (
-    BalconySpec,
-    FacadeOverride,
-    FacadeSpec,
-    Footprint,
-    GeometrySpec,
-    GlazingSpec,
-    OverhangSpec,
-    RoofSpec,
-    WindowLayoutSpec,
-)
+from epsm_core import Footprint
+from epsm_core.specs import BalconySpec, FacadeOverride, FacadeSpec, GeometrySpec, GlazingSpec, OverhangSpec, RoofSpec, WindowLayoutSpec
 from epsm_core.inspection import geometry_scene
 
 HERE = Path(__file__).resolve().parent

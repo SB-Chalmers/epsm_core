@@ -3,7 +3,9 @@ import json
 
 import pytest
 
-from epsm_core import Building, Footprint, GeometrySpec, Weather, run_building
+from epsm_core import Building, Footprint, Weather
+from epsm_core.building_adapter import run_building
+from epsm_core.specs import GeometrySpec
 
 
 @pytest.mark.energyplus

@@ -15,7 +15,8 @@ from dataclasses import dataclass, field, replace
 from typing import Literal
 from uuid import UUID, uuid4
 
-from epsm_data import HVACTemplate, construction_set_from_dict, construction_set_to_dict
+from epsm_data import HVACTemplate
+from epsm_data.catalogue import construction_set_from_dict, construction_set_to_dict
 from epsm_data.domain import ConstructionSet, Element, WindowElement
 from epsm_data.domain.enums import BuildingElement as ElementRole
 from pydantic import TypeAdapter, ValidationError
@@ -790,11 +791,8 @@ class Building:
         if preset is not None:
             if preset != "illustrative-reference":
                 raise ValueError(f"Unknown Building preset {preset!r}")
-            from epsm_data import (
-                reference_construction_set,
-                reference_hvac_template,
-                select_operating_profile,
-            )
+            from epsm_data.catalogue import reference_construction_set, reference_hvac_template
+            from epsm_data.profiles import select_operating_profile
 
             from .profile_resolution import resolve_operating_profile
 
@@ -1021,7 +1019,7 @@ class Building:
         Every target is solved and validated before any assignment is committed.
         A missing construction or infeasible target leaves the Building unchanged.
 
-        The pure :func:`epsm_core.solve_element_insulation` defines target units,
+        The pure :func:`epsm_core.constructions.solve_element_insulation` defines target units,
         thickness bounds and the role films ``thermal_construction`` reports.
         Material identities/fractions, installed component IDs, geometry and
         unselected constructions stay unchanged; quantities follow the solved

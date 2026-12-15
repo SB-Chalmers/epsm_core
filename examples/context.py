@@ -3,7 +3,9 @@
 import argparse
 from pathlib import Path
 
-from epsm_core import ContextBuilding, ContextSpec, Footprint, GeometrySpec, synthetic_context
+from epsm_core import Footprint
+from epsm_core.context import synthetic_context
+from epsm_core.specs import ContextBuilding, ContextSpec, GeometrySpec
 
 
 def example_context(geometry, preset):

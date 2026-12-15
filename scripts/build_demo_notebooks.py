@@ -718,7 +718,7 @@ written=compiler.write(b,OUT/"compiled")
 assert written.run_id==report.run_id
 assert compiler.run_id(b)==report.run_id
 table([{ "artifact":p.name,"bytes":p.stat().st_size} for p in (OUT/"compiled").iterdir()])
-from epsm_core import scene_data
+from epsm_core.scene import scene_data
 from epsm_viewer import scene_widget
 display(scene_widget(scene_data(model, report.data)))
 '''),
@@ -777,7 +777,7 @@ bars({kind:sum(o["kind"]==kind for o in widget.scene["objects"]) for kind in {o[
 nb('07_visualise','02_compiled_model_inspection','Inspect actual compiled surfaces',
    'Compare a geometry-only preview with compiled constructions and diagnostic evidence.', [
 ('Compile an explicit building', 'Compiled epJSON contains thermal constructions and load assignments unavailable to a geometry-only preview. Neither display mode runs EnergyPlus by itself.', '''
-from epsm_core import scene_data
+from epsm_core.scene import scene_data
 from epsm_viewer import scene_widget, view_scene, write_scene
 b=building(); compiler=EnergyPlusCompiler(engine())
 report=compiler.write(b,OUT/"compiled")

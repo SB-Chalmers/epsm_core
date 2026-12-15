@@ -269,7 +269,9 @@ def geometry_scene_data(geometry, *, facade=None, context=None, zone_uses=()):
 
     Examples
     --------
-    >>> from epsm_core import Footprint, GeometrySpec, geometry_scene_data
+    >>> from epsm_core import Footprint
+    >>> from epsm_core.inspection import geometry_scene_data
+    >>> from epsm_core.specs import GeometrySpec
     >>> geometry = GeometrySpec.from_footprint(Footprint.rectangle(4, 3), storeys=1, storey_height_m=3)
     >>> geometry_scene_data(geometry)['report']['geometry_only']
     True

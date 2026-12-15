@@ -26,7 +26,9 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 sys.path[:0] = [str(ROOT), str(ROOT / "src")]
 
-from epsm_core import EnergyPlusCompiler, Footprint, ScheduleSpec, ZoningSpec
+from epsm_core import Footprint
+from epsm_core.compiler import EnergyPlusCompiler
+from epsm_core.specs import ScheduleSpec, ZoningSpec
 from epsm_core.compiler import ENERGY_VARIABLES
 from epsm_core.context import resolve_context, synthetic_context
 from epsm_core.diagnostics import (

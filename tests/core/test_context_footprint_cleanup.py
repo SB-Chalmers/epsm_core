@@ -7,7 +7,7 @@ import pytest
 from shapely.affinity import scale
 from shapely.geometry import Point, Polygon, box
 
-from epsm_core import EnergyPlusCompiler
+from epsm_core.compiler import EnergyPlusCompiler
 from epsm_core.context import (
     _prepare_small_context_caps,
     mirror_suppression_eligibility,

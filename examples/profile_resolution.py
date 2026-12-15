@@ -1,8 +1,9 @@
 """Resolve sourced and authored profiles offline, without selecting HVAC or geometry."""
 
-from epsm_data import OperatingProfile, select_dhw_profile, select_operating_profile
+from epsm_data import OperatingProfile
+from epsm_data.profiles import select_dhw_profile, select_operating_profile
 
-from epsm_core import resolve_operating_profile
+from epsm_core.profile_resolution import resolve_operating_profile
 
 
 def main():

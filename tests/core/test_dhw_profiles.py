@@ -5,14 +5,10 @@ from datetime import date, timedelta
 import pytest
 from profile_inputs import dhw_converter, nonresidential_converter, residential_converter
 
-from epsm_core import (
-    DHWProfileSpec,
-    EnergyPlusCompiler,
-    ProgramBlend,
-    ProgramComponent,
-    ScheduleSpec,
-    SourceRecord,
-)
+from epsm_core.compiler import EnergyPlusCompiler
+from epsm_core.dhw import DHWProfileSpec
+from epsm_core.programs import ProgramBlend, ProgramComponent
+from epsm_core.specs import ScheduleSpec, SourceRecord
 
 
 @pytest.mark.parametrize(

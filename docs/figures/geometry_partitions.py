@@ -27,7 +27,8 @@ from shapely import unary_union
 from shapely.geometry import Polygon
 from shapely.geometry.polygon import orient
 
-from epsm_core import BuildingPart, FacadeSpec, Footprint, GeometrySpec, GlazingSpec, ZoningSpec
+from epsm_core import Footprint
+from epsm_core.specs import BuildingPart, FacadeSpec, GeometrySpec, GlazingSpec, ZoningSpec
 from epsm_core.pipeline import resolve_geometry
 from epsm_core.surface_checks import validate_surfaces
 
