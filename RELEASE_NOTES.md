@@ -2,6 +2,10 @@
 
 ## New
 
+- **Fan power from ventilation measures.** A ventilation measure whose template carries
+  `delivery.heating.specific_fan_power_w_per_l_s` now sets it on the building's heating
+  delivery, so delivered energy after an upgrade includes the new fans. A building
+  without a heating delivery keeps reporting ideal loads and the value is left out. (#174)
 - **API reference.** A Sphinx reference in `docs/reference` builds from the docstrings
   with `-W` and runs their examples as doctests (`pip install "epsm_core[docs]"`). It
   is rebuilt after merges into `dev`. (#137)
