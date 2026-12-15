@@ -1,5 +1,47 @@
 # Unreleased
 
+## Renamed or removed
+
+The top level of `epsm_core` is now a short list: `Building`, `BuildingSnapshot`,
+`Weather`, `Footprint`, `Readiness`, `SimulationResult`, `engine`, `Engine`,
+`available_engines` and `apply_delivery`. The other 106 names are imported from their
+modules. The objects are the same; only the import line changes, and there are no
+deprecated aliases ([#177](https://github.com/SB-Chalmers/epsm_core/issues/177), option A
+of [#170](https://github.com/SB-Chalmers/epsm_core/issues/170)).
+
+| Old name, as `epsm_core.<name>` | Use instead |
+| --- | --- |
+| `BuildingBuilder` | `epsm_core.builder.<name>` |
+| `AuthoringLink`, `BuildingElement`, `Equipment`, `HVACSystem`, `HVACTemplateResolution`, `InputAssignmentReport`, `OperationProfile`, `RenovationStage` | `epsm_core.building.<name>` |
+| `run_building`, `thermal_construction` | `epsm_core.building_adapter.<name>` |
+| `CompilationReport`, `EnergyPlusCompiler` | `epsm_core.compiler.<name>` |
+| `solve_element_insulation` | `epsm_core.constructions.<name>` |
+| `synthetic_context` | `epsm_core.context.<name>` |
+| `DHWProfileSpec` | `epsm_core.dhw.<name>` |
+| `DistrictPlan` | `epsm_core.district.<name>` |
+| `EnergyPlusEngine` | `epsm_core.engines.<name>` |
+| `InternalGainSeries`, `resolve_internal_gains` | `epsm_core.gains.<name>` |
+| `GenericOtherProgramme` | `epsm_core.generic_programme.<name>` |
+| `geometry_scene_data` | `epsm_core.inspection.<name>` |
+| `EndOfLifeInventory`, `InPlaceQuantity`, `MaterialFlows`, `MaterialInventory`, `MaterialQuantity` | `epsm_core.inventory.<name>` |
+| `SvebyNonResidentialSpec` | `epsm_core.nonresidential.<name>` |
+| `delivery_output_capabilities`, `output_capabilities`, `output_label`, `release_output_capabilities` | `epsm_core.outputs.<name>` |
+| `preflight_energyplus` | `epsm_core.preflight.<name>` |
+| `GeometryPolicy`, `GeometryPreparationResult`, `prepare_geometry` | `epsm_core.preparation.<name>` |
+| `resolve_operating_profile`, `ResolvedOperatingProfile` | `epsm_core.profile_resolution.<name>` |
+| `ProgramBlend`, `ProgramComponent` | `epsm_core.programs.<name>` |
+| `run_pvwatts` | `epsm_core.pv.<name>` |
+| `quantity_takeoff` | `epsm_core.quantities.<name>` |
+| `AddInsulation`, `apply_renovation`, `ChangeAirflow`, `InstallFVP`, `InstallPV`, `ReplaceGlazing` | `epsm_core.renovation.<name>` |
+| `resolve_building`, `ResolvedBuildingInput` | `epsm_core.resolved.<name>` |
+| `EnergyPlusRunner`, `SimulationError` | `epsm_core.runner.<name>` |
+| `scene_data`, `scene_schema` | `epsm_core.scene.<name>` |
+| `natural_exchange_for_total`, `with_self_draught_total` | `epsm_core.self_draught.<name>` |
+| `CompilerSettings`, `HourlyOutputRequest` | `epsm_core.settings.<name>` |
+| `AirflowSpec`, `ApartmentLayoutSpec`, `ApartmentType`, `AssessmentReference`, `BalconySpec`, `BuildingPart`, `BuildingSpec`, `ClimateSpec`, `ConstructionSpec`, `ContextBuilding`, `ContextSpec`, `DatasetReference`, `DeliverySpec`, `EnvelopeSpec`, `FacadeOverride`, `FacadeSpec`, `FootprintCleanupSpec`, `FoundationSpec`, `FVPSpec`, `GainPartitionSpec`, `GeometrySpec`, `GlazingSpec`, `GroundTemperatureSpec`, `HeatingDeliverySpec`, `LayerSpec`, `MaterialSpec`, `MeasuredWindow`, `OverhangSpec`, `PartyWall`, `PartyWallNeighbor`, `PhysicalQuantity`, `ProvenanceSpec`, `PVSpec`, `QuantityChange`, `RenewablesSpec`, `RenovationRecord`, `RoofSpec`, `SchedulePeriod`, `ScheduleSpec`, `SourceRecord`, `UnconditionedExchangeSpec`, `UseSpec`, `WindowLayoutSpec`, `WindowPattern`, `ZoneUseSpec`, `ZoningSpec` | `epsm_core.specs.<name>` |
+| `SvebyResidentialSpec` | `epsm_core.standards.<name>` |
+| `climate_from_epw` | `epsm_core.weather.<name>` |
+
 ## New
 
 - **Existing heat generators and ventilation units.** `measures.with_existing_equipment(

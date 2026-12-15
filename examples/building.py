@@ -5,7 +5,19 @@ from pathlib import Path
 
 from epsm_core import Footprint
 from epsm_core.builder import BuildingBuilder
-from epsm_core.specs import AirflowSpec, BuildingPart, ConstructionSpec, EnvelopeSpec, FacadeSpec, GeometrySpec, GlazingSpec, LayerSpec, MaterialSpec, ScheduleSpec, UseSpec
+from epsm_core.specs import (
+    AirflowSpec,
+    BuildingPart,
+    ConstructionSpec,
+    EnvelopeSpec,
+    FacadeSpec,
+    GeometrySpec,
+    GlazingSpec,
+    LayerSpec,
+    MaterialSpec,
+    ScheduleSpec,
+    UseSpec,
+)
 from epsm_core.weather import climate_from_epw
 
 

@@ -16,8 +16,12 @@ from matplotlib.lines import Line2D
 from shapely.affinity import translate
 from shapely.geometry import MultiPolygon, Polygon, box, shape
 
-from epsm_core.preparation import GeometryPolicy, prepare_geometry
-from epsm_core.preparation import component_contacts_preserved, polygons
+from epsm_core.preparation import (
+    GeometryPolicy,
+    component_contacts_preserved,
+    polygons,
+    prepare_geometry,
+)
 
 ROOT = Path(__file__).resolve().parents[1]
 OUT = ROOT / "docs/figures/preparation"

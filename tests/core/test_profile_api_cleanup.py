@@ -21,9 +21,19 @@ def test_redundant_definition_selectors_are_removed(module, names):
 
 
 def test_advanced_physical_converters_remain_public():
-    for name in ('SvebyResidentialSpec', 'SvebyNonResidentialSpec',
-                 'DHWProfileSpec', 'GenericOtherProgramme'):
-        assert getattr(epsm_core, name)
+    for module, name in (('standards', 'SvebyResidentialSpec'),
+                         ('nonresidential', 'SvebyNonResidentialSpec'),
+                         ('dhw', 'DHWProfileSpec'),
+                         ('generic_programme', 'GenericOtherProgramme')):
+        assert getattr(importlib.import_module(f'epsm_core.{module}'), name)
+
+
+def test_top_level_is_the_short_list():
+    assert set(epsm_core.__all__) == {
+        'Building', 'BuildingSnapshot', 'Weather', 'Footprint', 'Readiness',
+        'SimulationResult', 'engine', 'Engine', 'available_engines', 'apply_delivery',
+    }
+    assert not hasattr(epsm_core, 'GeometrySpec')
 
 
 def test_illustrative_preset_keeps_original_physical_operation():
