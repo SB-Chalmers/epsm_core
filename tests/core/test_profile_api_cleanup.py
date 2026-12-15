@@ -44,3 +44,11 @@ def test_illustrative_preset_keeps_original_physical_operation():
     assert hashlib.sha256(operation.model_dump_json().encode()).hexdigest() == (
         'f8a1cabfcb5f2ba5c859a3b27519c3f482016c3b396615d89f3190c7897aca9a'
     )
+
+
+def test_footprint_and_engine_print_one_short_line_with_a_next_step():
+    from epsm_core import Footprint, engine
+
+    ring = tuple((float(i), float(i * i)) for i in range(400))
+    for text in (repr(Footprint(exterior=ring)), repr(engine('energyplus', energyplus='/x' * 200))):
+        assert '; try ' in text and len(text) <= 160 and '\n' not in text

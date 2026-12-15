@@ -91,6 +91,14 @@ class Footprint(Spec):
     exterior: Ring
     holes: tuple[Ring, ...] = ()
 
+    def __repr__(self):
+        return (
+            f"Footprint(vertices={len(self.exterior)}, holes={len(self.holes)}, "
+            f"area_m2={self.polygon.area:.4g}; try .area_m2 or GeometrySpec.from_footprint(...))"
+        )
+
+    __str__ = __repr__
+
     @model_validator(mode="after")
     def valid_polygon(self):
         """Validate distinct ring vertices and a positive, nonintersecting polygon.

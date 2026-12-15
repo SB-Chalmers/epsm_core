@@ -97,7 +97,10 @@ class EnergyPlusEngine:
         self.options = options
 
     def __repr__(self):
-        return f"EnergyPlusEngine(energyplus={self.energyplus!r})"
+        path = str(self.energyplus) if self.energyplus is not None else None
+        if path is not None and len(path) > 60:
+            path = "…" + path[-59:]
+        return f"EnergyPlusEngine(energyplus={path!r}; try .check(building), then .run(...))"
 
     def check(self, building, *, weather=None):
         """Report whether EnergyPlus can simulate this building.
