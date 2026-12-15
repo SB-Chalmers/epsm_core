@@ -102,3 +102,19 @@ def test_release_file_lists_everything_with_conditions(tmp_path):
     assert published["outputs"] == output_capabilities()["outputs"]
     conditional = [row for row in published["outputs"] if not row["available"]]
     assert conditional and all(row["reason"] for row in conditional)
+
+
+def test_hot_water_carrier_input_needs_heating_delivery_without_fvp():
+    from epsm_core.outputs import delivery_output_capabilities
+    from epsm_core.specs import DeliverySpec, HeatingDeliverySpec
+
+    def available(building):
+        rows = delivery_output_capabilities(building)
+        return {row["available"] for row in rows if row["name"] == "dhw_carrier_input_kwh"}
+
+    building = Building(preset="illustrative-reference")
+    building.hvac = building.hvac.with_changes(delivery=DeliverySpec())
+    assert available(building) == {False}
+    heating = HeatingDeliverySpec(carrier="district_heat", source="test")
+    building.hvac = building.hvac.with_changes(delivery=DeliverySpec(heating=heating))
+    assert available(building) == {True}

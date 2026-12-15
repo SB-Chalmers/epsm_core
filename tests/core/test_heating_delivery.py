@@ -97,3 +97,38 @@ def test_domain_delivery_preserves_accounting_without_revalidating_airflow(build
         heating_delivery_for_domain(spec, demand, reference_area_m2=float("nan"), airflow=airflow)
     with pytest.raises(TypeError, match="AirflowSpec"):
         heating_delivery_for_domain(spec, demand, reference_area_m2=100., airflow={})
+
+
+def test_hot_water_is_bought_through_the_heating_system(building):
+    from epsm_core import apply_delivery
+
+    hours = building.climate.hours_in_year
+    district = building.updated(
+        load_reference_area_m2=100,
+        delivery=DeliverySpec(
+            heating=HeatingDeliverySpec(
+                carrier="district_heat",
+                efficiency=0.8,
+                net_distribution_loss_kwh_m2_year=5,
+                source="synthetic hot-water check",
+            )
+        ),
+    )
+    out = apply_delivery(district, space_heating_kwh=np.ones(hours), dhw_kwh=np.full(hours, 0.4))
+    # No distribution loss on hot water; the space-heating figure is unchanged.
+    assert out["dhw_carrier_input_kwh"].sum() == pytest.approx(0.4 * hours / 0.8)
+    assert out["space_heating_carrier_input_kwh"].sum() == pytest.approx((hours + 500) / 0.8)
+    assert "dhw_carrier_input_kwh" not in apply_delivery(district, space_heating_kwh=np.ones(hours))
+
+    pump = building.updated(
+        delivery=DeliverySpec(
+            heating=HeatingDeliverySpec(
+                carrier="heat_pump", heat_pump_cop=ScheduleSpec.constant(2.5), source="test"
+            )
+        )
+    )
+    out = apply_delivery(pump, space_heating_kwh=np.zeros(hours), dhw_kwh=np.ones(hours))
+    assert out["dhw_carrier_input_kwh"].sum() == pytest.approx(hours / 2.5)
+    with pytest.raises(ValueError, match="Hot-water demand"):
+        apply_delivery(pump, space_heating_kwh=np.zeros(hours), dhw_kwh=-np.ones(hours))
+

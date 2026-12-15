@@ -477,7 +477,7 @@ class EnergyPlusRunner:
             extra = apply_delivery(
                 spec,
                 space_heating_kwh=output.hourly["space_heating_demand_kwh"],
-                dhw_kwh=output.hourly["dhw_load_kwh"] if spec.delivery.fvp else None,
+                dhw_kwh=output.hourly.get("dhw_load_kwh"),
                 exhaust_temperature_c=(
                     np.average(temps, axis=0, weights=weights) if spec.delivery.fvp else None
                 ),
