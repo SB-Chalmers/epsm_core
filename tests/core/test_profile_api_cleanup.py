@@ -73,3 +73,17 @@ def test_missing_energyplus_and_weather_printout_name_the_next_step(monkeypatch,
     shown = repr(Weather.from_epw(synthetic_weather))
     assert "\n" not in shown and len(shown) <= 160
     assert shown.endswith("; try .validate() or .climate")
+
+
+def test_engines_have_one_short_name_each():
+    import pytest
+
+    from epsm_core import Building, engine
+
+    for unknown in ("eplus", "foo"):
+        with pytest.raises(ValueError, match="Choose one of: 'energyplus'"):
+            engine(unknown)
+    building = Building(preset="illustrative-reference")
+    assert building.readiness(engine="rc").ready == building.readiness(engine="epsm_rc").ready
+    with pytest.raises(ValueError, match="use 'rc' or 'energyplus'"):
+        building.readiness(engine="eplus")

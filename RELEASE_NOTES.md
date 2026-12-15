@@ -10,6 +10,11 @@
 
 ## Renamed or removed
 
+One name per engine: write `"rc"` or `"energyplus"`. `Building.readiness(engine="rc")` is
+accepted as `engine("rc")` already was, and `"epsm_rc"`, the name results store, still works.
+The undocumented short form `engine("eplus")` is removed with no alias; use
+`engine("energyplus")`. An unknown engine names the valid choices (#220).
+
 The top level of `epsm_core` is now a short list: `Building`, `BuildingSnapshot`,
 `Weather`, `Footprint`, `Readiness`, `SimulationResult`, `engine`, `Engine`,
 `available_engines` and `apply_delivery`. The other 106 names are imported from their
