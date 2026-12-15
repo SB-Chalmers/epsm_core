@@ -1554,6 +1554,11 @@ class GeometrySpec(Spec):
     basement_conditioned : bool
         Whether the basement contributes conditioned floor area and volume.  Default:
         ``False``.
+    basement_wall_above_grade_m : Nonnegative
+        Height in metres of the basement walls above the surrounding ground, for a
+        partly exposed basement. Grade lies this far below the ground floor; the
+        basement walls above it face outdoor air and those below it the ground.
+        Less than the basement depth. Default: ``0`` (fully below grade).
     source_crs : str
         Provenance label for already metric input coordinates; no transformation is
         performed from this label.  Default: ``'local_metres'``.
@@ -1598,6 +1603,7 @@ class GeometrySpec(Spec):
     roof: RoofSpec = RoofSpec()
     basement_depth_m: Nonnegative = 0
     basement_conditioned: bool = False
+    basement_wall_above_grade_m: Nonnegative = 0
     source_crs: str = "local_metres"
     party_walls: tuple[PartyWall, ...] = ()
     facade_offset_m: Nonnegative = 0
@@ -1605,15 +1611,15 @@ class GeometrySpec(Spec):
 
     @model_serializer(mode="wrap")
     def omit_zero_offsets(self, handler):
-        """Leave zero offsets out of serialized geometry.
+        """Leave zero offsets and a zero exposed basement height out of serialized geometry.
 
         Notes
         -----
-        Geometry written before offsets existed keeps the same dictionary, JSON and
-        physical hash; a nonzero offset is always written.
+        Geometry written before these fields existed keeps the same dictionary, JSON
+        and physical hash; a nonzero value is always written.
         """
         data = handler(self)
-        for name in ("facade_offset_m", "wall_offset_m"):
+        for name in ("facade_offset_m", "wall_offset_m", "basement_wall_above_grade_m"):
             if isinstance(data, dict) and not data.get(name):
                 data.pop(name, None)
         return data
@@ -1668,6 +1674,10 @@ class GeometrySpec(Spec):
                     )
         if self.basement_conditioned and not self.basement_depth_m:
             raise ValueError("Conditioned basement requires positive basement depth")
+        if self.basement_wall_above_grade_m and not (
+                self.basement_wall_above_grade_m < self.basement_depth_m):
+            raise ValueError(
+                "basement_wall_above_grade_m needs a basement and must be less than its depth")
         if not any(p.conditioned for p in self.parts) and not self.basement_conditioned:
             raise ValueError("Building requires conditioned volume")
         return self
