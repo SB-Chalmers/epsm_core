@@ -226,7 +226,11 @@ def test_pv_is_sized_from_the_roof_and_dhw_use_is_reduced(library, renovations):
     assert fittings.quantity == pytest.approx(flat.effective_load_reference_area_m2)
     refs = dict(fittings.factor_refs)
     assert refs["carbon_reference_id"] == "epsm-derived:dhw.low_flow_fitting_set"
-    assert json.loads(refs["carbon_reference"])["modules"]["A1A3"] == 0.2
+    # Core carries Data's reference unchanged: the EPD value once it is fetched on
+    # this machine, else Data's labelled public fallback (epsm_data#166).
+    expected = dhw.products[0].carbon_reference.modules["A1A3"]
+    assert expected is not None
+    assert json.loads(refs["carbon_reference"])["modules"]["A1A3"] == expected
 
 
 def test_every_payload_type_has_a_resolver_and_every_operation_an_applier(library, renovations):
