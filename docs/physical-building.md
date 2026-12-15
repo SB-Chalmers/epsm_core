@@ -499,11 +499,11 @@ from epsm_core import Weather
 from smhi2epw import EPWConfig, compile_epw
 
 generated = compile_epw(EPWConfig(
-    year=2024, output_path="gothenburg.epw", station_id=71420,
+    year=2024, path="gothenburg.epw", station_id=71420,
     provenance_path="gothenburg.epw.json",
 ))
 weather = Weather.from_epw(
-    generated.output_path, provenance_path="gothenburg.epw.json",
+    generated.path, provenance_path="gothenburg.epw.json",
 )
 weather.validate()
 print(weather.provenance["result"]["report"])
