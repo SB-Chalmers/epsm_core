@@ -67,6 +67,9 @@ def test_shared_step_matches_separate_functions(building, delivery):
         **fvp_delivery(spec, heating, dhw, indoor),
         **heating_delivery(spec, heating, report),
     }
+    if spec.delivery.heating and not spec.delivery.fvp:
+        # The heating system also heats the hot water: demand / efficiency, no loss.
+        expected["dhw_carrier_input_kwh"] = dhw / spec.delivery.heating.efficiency
     result = apply_delivery(
         spec,
         space_heating_kwh=heating,

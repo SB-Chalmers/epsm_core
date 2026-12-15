@@ -124,6 +124,9 @@ def apply_delivery(
         one complete calendar year.
     dhw_kwh : array_like, optional
         Domestic hot-water demand per one-hour interval in kWh. Required with FVP.
+        With heating delivery and no FVP, the heating system also heats the hot
+        water: its carrier input is the demand divided by the efficiency and any
+        heat-pump COP, with no distribution loss.
     exhaust_temperature_c : array_like, optional
         Hourly exhaust-air temperature in degrees Celsius, normally the floor-area
         weighted air temperature of the conditioned zones. Required with FVP.
@@ -139,7 +142,8 @@ def apply_delivery(
     dict of str to numpy.ndarray
         Hourly kWh arrays. FVP adds ``fvp_heat_kwh``, ``fvp_electricity_kwh``,
         ``backup_input_kwh`` and ``fvp_extracted_heat_kwh``. Heating delivery adds
-        ``space_heating_carrier_input_kwh``, ``net_distribution_loss_kwh`` and,
+        ``space_heating_carrier_input_kwh``, ``net_distribution_loss_kwh``,
+        ``dhw_carrier_input_kwh`` when ``dhw_kwh`` is given without FVP, and,
         with a declared fan power, ``ventilation_fan_electricity_kwh``. PV adds
         ``pv_generation_kwh``, summed over every declared system.
 
@@ -190,9 +194,29 @@ def apply_delivery(
                 spec.load_reference_area_m2 or spec.geometry.conditioned_floor_area_m2
             )
         output.update(_heating_delivery(spec, space_heating_kwh, reference_area_m2, airflows))
+        if dhw_kwh is not None and not spec.delivery.fvp:
+            output["dhw_carrier_input_kwh"] = _dhw_carrier_input(spec, dhw_kwh)
     if spec.renewables.pv_systems:
         generation = np.zeros(spec.climate.hours_in_year)
         for pv in spec.renewables.pv_systems:
             generation += run_pvwatts(pv, spec.climate)["pv_hourly_kwh"]
         output["pv_generation_kwh"] = generation
     return output
+
+
+def _dhw_carrier_input(spec, dhw_kwh):
+    """Hot-water demand bought through the declared heating system, per hour."""
+    delivery = spec.delivery.heating
+    demand = np.asarray(dhw_kwh, dtype=float)
+    if (
+        demand.shape != (spec.climate.hours_in_year,)
+        or not np.isfinite(demand).all()
+        or (demand < 0).any()
+    ):
+        raise ValueError("Hot-water demand must be a finite nonnegative full hourly year")
+    cop = (
+        np.asarray(delivery.heat_pump_cop.hourly(spec.climate.calendar_year))
+        if delivery.heat_pump_cop is not None
+        else 1
+    )
+    return demand / delivery.efficiency / cop

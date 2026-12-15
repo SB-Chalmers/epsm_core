@@ -46,6 +46,11 @@ _LABELS = {
         "Energy the heating system draws from its carrier, after distribution losses, "
         "efficiency and any heat pump COP.",
     ),
+    "dhw_carrier_input_kwh": (
+        "Energy bought for hot water",
+        "Energy the heating system draws from its carrier to heat domestic hot water, "
+        "after efficiency and any heat pump COP.",
+    ),
     "net_distribution_loss_kwh": (
         "Heat distribution losses",
         "Heat lost from pipes and ducts between the heat source and the rooms.",
@@ -180,6 +185,18 @@ def delivery_output_capabilities(building=None):
                 reason=None if heating is not None else "Requires explicit heating delivery",
             )
         )
+    fvp_declared = hvac is not None and hvac.delivery.fvp is not None
+    dhw = heating is not None and not fvp_declared
+    result.extend(
+        _rows(
+            "dhw_carrier_input_kwh",
+            "kWh",
+            available=dhw,
+            reason=None
+            if dhw
+            else "Requires explicit heating delivery without an exhaust-air heat pump",
+        )
+    )
     fan = heating is not None and heating.specific_fan_power_w_per_l_s is not None
     result.extend(
         _rows(
