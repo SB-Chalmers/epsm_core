@@ -211,3 +211,31 @@ def test_core_import_does_not_load_presentation_dependencies():
         ],
         check=True,
     )
+
+
+def test_scene_reports_each_zone_use_with_exact_names_over_kinds(building):
+    from epsm_core import ZoneUseSpec
+
+    shop = building.use.updated(occupancy_category="non_residential")
+    flats = building.use.updated(occupancy_category="residential")
+    spec = building.updated(zone_uses=(
+        ZoneUseSpec(zone_name="main_main_0", use=shop, source="stacked use zoning: retail"),
+        ZoneUseSpec(zone_kind="main", use=flats, source="stacked use zoning: residential"),
+    ))
+    zones = spec.scene()["report"]["zones"]
+    assert zones["main_main_0"]["zone_use"] == {
+        "source": "stacked use zoning: retail", "occupancy_category": "non_residential"}
+    assert {zones[f"main_main_{i}"]["zone_use"]["source"] for i in (1, 2)} == {
+        "stacked use zoning: residential"}
+    assert all("zone_use" not in zone for zone in building.scene()["report"]["zones"].values())
+
+
+def test_physical_building_scene_reports_zone_uses(building):
+    from epsm_core import ZoneUseSpec
+
+    geometry = GeometrySpec.from_footprint(Footprint.rectangle(12, 8), storeys=2, storey_height_m=3)
+    physical = Building.empty(geometry=geometry)
+    physical.zone_uses = (ZoneUseSpec(zone_name="main_main_1", use=building.use, source="office floor"),)
+    zones = physical.scene()["report"]["zones"]
+    assert zones["main_main_1"]["zone_use"]["source"] == "office floor"
+    assert "zone_use" not in zones["main_main_0"]

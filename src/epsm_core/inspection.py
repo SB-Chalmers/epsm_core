@@ -38,6 +38,7 @@ Example::
     assert report["geometry_only"] is True
 """
 
+import copy
 from dataclasses import asdict
 from types import SimpleNamespace
 
@@ -88,7 +89,30 @@ def geometry_scene(geometry, *, facade=None, context=None):
     return _geometry_scene(geometry, facade=facade, context=context)
 
 
-def _geometry_scene(geometry, *, facade=None, context=None, physical=None):
+def _zone_use_report(zones, zone_uses):
+    """Name the zone-use assignment that sets each conditioned zone's use.
+
+    Uses the compiler's precedence: an exact zone name overrides a zone-kind
+    assignment. Zones without a use assignment are left out.
+    """
+    result = {}
+    for name, data in zones.items():
+        if not data.get("conditioned"):
+            continue
+        kind = data.get("zone_kind", data.get("physical_zone_kind"))
+        chosen = None
+        for assignment in sorted(zone_uses, key=lambda item: item.zone_name is not None):
+            matches = (assignment.zone_name == name if assignment.zone_name is not None
+                       else assignment.zone_kind == kind)
+            if matches and assignment.use is not None:
+                chosen = assignment
+        if chosen is not None:
+            result[name] = dict(source=chosen.source,
+                                occupancy_category=chosen.use.occupancy_category)
+    return result
+
+
+def _geometry_scene(geometry, *, facade=None, context=None, physical=None, zone_uses=()):
     """Assemble loaded geometry and optionally attach original physical owners."""
     # 1. Assemble an engine-independent epJSON-shaped preview and metadata report.
     if facade is None:
@@ -166,7 +190,7 @@ def _geometry_scene(geometry, *, facade=None, context=None, physical=None):
         origin_m=resolved.origin,
         orientation_deg=geometry.orientation_deg,
         source_crs=geometry.source_crs,
-        zones=graph.zones,
+        zones=copy.deepcopy(graph.zones),
         facades=resolved.facades,
         facade_catalog=[asdict(f) for f in geometry.facades()],
         surfaces={
@@ -191,6 +215,10 @@ def _geometry_scene(geometry, *, facade=None, context=None, physical=None):
         parts=[p.model_dump(mode="json") for p in geometry.parts],
     )
     if physical is not None:
+        zone_uses = physical.zone_uses
+    for name, use in _zone_use_report(report["zones"], zone_uses).items():
+        report["zones"][name]["zone_use"] = use
+    if physical is not None:
         from .building_adapter import _physical_element_owners
 
         owners = _physical_element_owners(physical, resolved)
@@ -208,7 +236,7 @@ def _geometry_scene(geometry, *, facade=None, context=None, physical=None):
 
 
 
-def geometry_scene_data(geometry, *, facade=None, context=None):
+def geometry_scene_data(geometry, *, facade=None, context=None, zone_uses=()):
     """Export an engine-independent neutral polygon scene from loaded geometry.
 
     Parameters
@@ -219,12 +247,19 @@ def geometry_scene_data(geometry, *, facade=None, context=None):
         Explicit windows and shading; absent facade produces zero glazing.
     context : ContextSpec or None, optional
         Explicit neighbouring physical geometry in the same coordinate frame.
+    zone_uses : sequence of ZoneUseSpec, optional
+        Zone-use assignments, such as stacked use zoning, to report per zone.
+        Default: none.
 
     Returns
     -------
     dict
         Detached JSON values using ``epsm.scene/1``, metres and Z-up coordinates.
         Original polygons, opening rings and geometry metadata are retained.
+        Each conditioned zone whose use comes from a zone-use assignment has a
+        ``report['zones'][name]['zone_use']`` entry with the assignment's
+        ``source`` and ``occupancy_category``. An exact zone name takes
+        precedence over a zone kind, as in compilation.
 
     Notes
     -----
@@ -241,7 +276,8 @@ def geometry_scene_data(geometry, *, facade=None, context=None):
     >>> geometry_scene_data(geometry)['report']['geometry_only']
     True
     """
-    model, report = geometry_scene(geometry, facade=facade, context=context)
+    model, report = _geometry_scene(geometry, facade=facade, context=context,
+                                    zone_uses=zone_uses)
     return scene_data(model, report)
 
 

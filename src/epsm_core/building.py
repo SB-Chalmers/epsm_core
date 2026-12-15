@@ -1957,6 +1957,8 @@ class Building:
         dict
             Detached ``epsm.scene/1`` polygon data in metres and Z-up coordinates.
             Surface and opening metadata link to original physical elements.
+            Zones whose use comes from ``zone_uses`` carry a ``zone_use`` entry
+            (``source`` and ``occupancy_category``) in ``report['zones']``.
 
         Raises
         ------
