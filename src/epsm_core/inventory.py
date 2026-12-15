@@ -183,7 +183,7 @@ def material_inventory(elements, equipment=(), installations=()):
             item.occurrence_id, item.product_id, "installation." + item.identifier,
             item.occurrence_id, "installation",
             item.quantity if item.unit == "m2" else None, None, item.mass_kg,
-            material_name=item.description, role="installation",
+            material_name=item.description, role=item.product_id.split(".", 1)[0],
             count=item.quantity if item.unit == "item" else None, kind="installation",
             factor_refs=item.factor_refs,
             length_m=item.quantity if item.unit == "m" else None,
