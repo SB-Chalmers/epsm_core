@@ -278,6 +278,8 @@ class BuildingSpec(Spec):
         -------
         dict
             Detached ``epsm.scene/1`` polygon scene in metres, with Z-up axes.
+            Zones whose use comes from ``zone_uses`` carry a ``zone_use`` entry
+            (``source`` and ``occupancy_category``) in ``report['zones']``.
 
         Examples
         --------
@@ -286,7 +288,10 @@ class BuildingSpec(Spec):
             scene = building.scene()
             assert scene["schema"] == "epsm.scene/1"
         """
-        return self.geometry.scene(facade=self.facade, context=self.context)
+        from ..inspection import geometry_scene_data
+
+        return geometry_scene_data(self.geometry, facade=self.facade, context=self.context,
+                                   zone_uses=self.zone_uses)
 
     def physical_dict(self):
         """Serialize simulation-relevant inputs without administrative provenance.
