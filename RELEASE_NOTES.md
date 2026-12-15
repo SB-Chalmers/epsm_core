@@ -2,6 +2,16 @@
 
 ## New
 
+- **Existing heat generators and ventilation units.** `measures.with_existing_equipment(
+  building, renovations, design_outdoor_temperature_c=)` installs the equipment a building
+  already has: its heat generator (district-heating substation or boiler, from the heating
+  carrier) in kW sized from the design heat load, and its exhaust fan or air handling unit
+  per item. Products and their factor references come from Data. Without a design
+  temperature the generator is left out and the reason is logged. A heat-pump measure now
+  removes the existing generator, and a ventilation measure the existing fan or unit, so a
+  stage's `material_flows.removed` and `end_of_life_quantities()` include them. Installation
+  rows in the material inventory now carry their product family as `role` (such as
+  `heat_pump` or `heat_generator`) in place of `installation`. (#182)
 - **Fan power from ventilation measures.** A ventilation measure whose template carries
   `delivery.heating.specific_fan_power_w_per_l_s` now sets it on the building's heating
   delivery, so delivered energy after an upgrade includes the new fans. A building

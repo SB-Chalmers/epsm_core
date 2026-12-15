@@ -180,6 +180,11 @@ class Installation:
         object.__setattr__(self, "factor_refs", tuple((str(k), str(v)) for k, v in refs))
         object.__setattr__(self, "host_element_ids", tuple(self.host_element_ids))
 
+    @property
+    def family(self):
+        """Product family: the part of ``product_id`` before the first dot."""
+        return self.product_id.split(".", 1)[0]
+
     def to_dict(self):
         return {"identifier": self.identifier, "product_id": self.product_id,
                 "description": self.description, "unit": self.unit, "quantity": self.quantity,
@@ -1917,8 +1922,10 @@ class Building:
                 affected |= APPLIERS[type(operation)](child, operation, measure, selected)
             if selected and affected != selected:
                 raise ValueError("Some selected physical elements were not affected by the measure")
+            replaced = set(measure.replaces_installations)
             child._installations = _validated_installations(
-                (*child.installations, *measure.installations))
+                (*(item for item in child.installations if item.family not in replaced),
+                 *measure.installations))
             current = {q.occurrence_id for q in child.quantities()}
             installed_by.update((key, measure.measure_id) for key in current - seen)
             seen |= current
