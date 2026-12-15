@@ -352,7 +352,8 @@ def validate_epw_calendar(path: str | Path | IO[str], year: int) -> dict:
         calendar = validate_epw_calendar("data/weather/local.epw", 2023)
     """
     # 1. Require exactly one EPW interval for every hour of the chosen year.
-    from smhi2epw import ENERGYPLUS_REQUIRED_FIELDS, read_epw
+    from smhi2epw import read_epw
+    from smhi2epw.reader import ENERGYPLUS_REQUIRED_FIELDS
     from smhi2epw.errors import Smhi2EpwError
 
     try:
