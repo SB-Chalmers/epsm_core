@@ -1375,10 +1375,15 @@ class Building:
 
         generated = physical_elements(geometry, getattr(self, "facade", None),
                                       getattr(self, "construction_set", None))
+        # An element keeps its own construction while its role stays the same. A
+        # geometry change can give it another role, such as the floor over a
+        # basement that becomes heated; it then takes that role's construction.
         self._elements = tuple(
             replace(e, construction=previous[e.identifier].construction,
                     component_ids=previous[e.identifier].component_ids)
-            if not reassign and e.identifier in previous and previous[e.identifier].construction
+            if (not reassign and e.identifier in previous
+                and previous[e.identifier].construction
+                and previous[e.identifier].role == e.role)
             else e for e in generated)
 
     def check(self, engine=None, *, weather=None):
