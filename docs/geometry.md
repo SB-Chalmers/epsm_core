@@ -113,7 +113,7 @@ Logical window placement is independent of thermal zoning. A window crossing a t
 When the openings of a facade storey have been surveyed, give them as `FacadeSpec.measured_windows` instead of a WWR. Each `MeasuredWindow` names its `facade_id` and zero-based `storey`, and gives its outline as `(along_m, height_m)` points: distance along the facade from its start point (as in `geometry.facades()`) and height above that storey's floor.
 
 ```python
-from epsm_core import MeasuredWindow
+from epsm_core.specs import MeasuredWindow
 
 arched = MeasuredWindow(
     facade_id="main.r0.e0", storey=1, identifier="stair",

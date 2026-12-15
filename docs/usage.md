@@ -13,8 +13,8 @@ Put local EPWs in `data/weather/`. EPSM does not download weather or discover ma
 `BuildingBuilder(building_use="residential")` selects Sveby *Brukarindata bostader* 2.0. The stored profile supplies residential setpoints, occupancy, internal gains, annual DHW, common-space temperature, the fallback solar-shading factor and minimum mechanical outdoor air. Physical inputs—including weather, envelope constructions, ventilation topology, leakage and heat-recovery performance—remain explicit.
 
 ```python
-from epsm_data import select_operating_profile
-from epsm_core import BuildingBuilder
+from epsm_data.profiles import select_operating_profile
+from epsm_core.builder import BuildingBuilder
 
 definition = select_operating_profile("multi_family", version="2.0")
 print(definition.profile_id)
@@ -88,7 +88,7 @@ static Viewer bundle:
 ```python
 import json
 from pathlib import Path
-from epsm_core import scene_data
+from epsm_core.scene import scene_data
 from epsm_viewer import write_scene
 
 compiled = Path("output/model")

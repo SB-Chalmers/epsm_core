@@ -4,7 +4,8 @@ import pytest
 from pydantic import ValidationError
 from shapely.geometry import Polygon
 
-from epsm_core import Building, Footprint, GeometrySpec
+from epsm_core import Building, Footprint
+from epsm_core.specs import GeometrySpec
 from epsm_core.offsets import inset_polygon
 from epsm_core.pipeline import resolve_geometry
 from epsm_core.specs import BuildingPart, PartyWall

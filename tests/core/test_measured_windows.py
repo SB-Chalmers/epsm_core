@@ -182,7 +182,8 @@ def test_energyplus_accepts_measured_polygon_panes(building, energyplus, tmp_pat
 
 @pytest.mark.parametrize("attached", [False, True])
 def test_physical_inventory_uses_measured_window_area(attached):
-    from epsm_core import Footprint, GeometrySpec
+    from epsm_core import Footprint
+    from epsm_core.specs import GeometrySpec
     from epsm_core.specs import BuildingPart
 
     building = Building(preset="illustrative-reference")

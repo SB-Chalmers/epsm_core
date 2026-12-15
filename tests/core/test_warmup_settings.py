@@ -4,7 +4,8 @@ from types import SimpleNamespace
 
 import pytest
 
-from epsm_core import CompilerSettings, EnergyPlusCompiler
+from epsm_core.compiler import EnergyPlusCompiler
+from epsm_core.settings import CompilerSettings
 from epsm_core.diagnostics import category, error_diagnostics
 from epsm_core.failures import (
     ENERGYPLUS_NUMERICAL_FAILURE,

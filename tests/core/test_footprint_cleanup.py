@@ -5,14 +5,9 @@ from pathlib import Path
 import pytest
 from shapely.geometry import Polygon
 
-from epsm_core import (
-    EnergyPlusCompiler,
-    Footprint,
-    FootprintCleanupSpec,
-    GeometrySpec,
-    PartyWall,
-    ZoningSpec,
-)
+from epsm_core import Footprint
+from epsm_core.compiler import EnergyPlusCompiler
+from epsm_core.specs import FootprintCleanupSpec, GeometrySpec, PartyWall, ZoningSpec
 from epsm_core.footprint_cleanup import prepared_footprints
 
 
@@ -100,7 +95,7 @@ def test_real_building_zones_compile_preserve_totals(building, energyplus, name,
 
 
 def test_shared_contact_and_disconnected_parts():
-    from epsm_core import BuildingPart
+    from epsm_core.specs import BuildingPart
 
     a = BuildingPart(
         identifier="a", footprint=Footprint.rectangle(10, 10), storey_elevations_m=(0, 3)

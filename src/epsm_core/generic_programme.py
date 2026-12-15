@@ -8,7 +8,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass, field
 
-from epsm_data import load_generic_other_template
+from epsm_data.profiles import load_generic_other_template
 
 from .specs import ScheduleSpec, UseSpec
 

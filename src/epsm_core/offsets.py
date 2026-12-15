@@ -38,7 +38,8 @@ Examples
 --------
 Example::
 
-    from epsm_core import Footprint, GeometrySpec
+    from epsm_core import Footprint
+    from epsm_core.specs import GeometrySpec
 
     geometry = GeometrySpec.from_footprint(
         Footprint.rectangle(10, 8), storeys=1, storey_height_m=3,

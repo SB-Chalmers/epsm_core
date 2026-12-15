@@ -3,17 +3,9 @@
 import pytest
 from pydantic import ValidationError
 
-from epsm_core import (
-    ApartmentLayoutSpec,
-    Building,
-    EnergyPlusCompiler,
-    GainPartitionSpec,
-    ScheduleSpec,
-    Weather,
-    ZoneUseSpec,
-    WindowLayoutSpec,
-    ZoningSpec,
-)
+from epsm_core import Building, Weather
+from epsm_core.compiler import EnergyPlusCompiler
+from epsm_core.specs import ApartmentLayoutSpec, GainPartitionSpec, ScheduleSpec, ZoneUseSpec, WindowLayoutSpec, ZoningSpec
 from epsm_core.gains import equipment_partition_fractions
 
 

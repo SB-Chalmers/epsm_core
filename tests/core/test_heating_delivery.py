@@ -5,7 +5,7 @@ from types import SimpleNamespace
 import numpy as np
 import pytest
 
-from epsm_core import AirflowSpec, DeliverySpec, HeatingDeliverySpec, ScheduleSpec
+from epsm_core.specs import AirflowSpec, DeliverySpec, HeatingDeliverySpec, ScheduleSpec
 from epsm_core.heating_delivery import heating_delivery, heating_delivery_for_domain
 
 

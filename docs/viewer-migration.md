@@ -30,7 +30,8 @@ Core's documented notebook dependencies.
 ## Preview an authored geometry
 
 ```python
-from epsm_core import Footprint, GeometrySpec
+from epsm_core import Footprint
+from epsm_core.specs import GeometrySpec
 from epsm_viewer import scene_widget, view_scene, write_scene
 
 geometry = GeometrySpec.from_footprint(
@@ -67,7 +68,7 @@ mapping in `report_json`.
 ```python
 import json
 from pathlib import Path
-from epsm_core import scene_data
+from epsm_core.scene import scene_data
 from epsm_viewer import view_scene
 
 run = Path("output/run")  # Existing caller-owned compilation artifacts.

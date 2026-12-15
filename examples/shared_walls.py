@@ -1,5 +1,6 @@
 """Inspect partial neighbouring contact without weather or an engine."""
-from epsm_core import Building, Footprint, GeometrySpec, PartyWallNeighbor
+from epsm_core import Building, Footprint
+from epsm_core.specs import GeometrySpec, PartyWallNeighbor
 
 
 def main():

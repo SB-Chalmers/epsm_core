@@ -1,6 +1,7 @@
 import pytest
 
-from epsm_core import AddInsulation, ReplaceGlazing, apply_renovation, quantity_takeoff
+from epsm_core.quantities import quantity_takeoff
+from epsm_core.renovation import AddInsulation, ReplaceGlazing, apply_renovation
 from epsm_core.specs import AssessmentReference, ZoningSpec
 
 

@@ -1,6 +1,6 @@
 """The generic programme is a valid, clearly identified screening fallback."""
 
-from epsm_core import GenericOtherProgramme
+from epsm_core.generic_programme import GenericOtherProgramme
 
 
 def test_generic_other_profile_has_valid_weekday_and_leap_year_schedules():

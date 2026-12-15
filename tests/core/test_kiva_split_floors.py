@@ -7,7 +7,9 @@ import pytest
 from shapely import affinity
 from shapely.geometry import MultiPolygon, Point, Polygon, box
 
-from epsm_core import EnergyPlusCompiler, FoundationSpec, preflight_energyplus
+from epsm_core.compiler import EnergyPlusCompiler
+from epsm_core.preflight import preflight_energyplus
+from epsm_core.specs import FoundationSpec
 from epsm_core.foundations import _share, apply_kiva, split_kiva_floor
 from epsm_core.specs import Footprint, ZoningSpec
 
@@ -275,7 +277,7 @@ def test_annual_courtyard_matches_hole_free_reference(building, energyplus, tmp_
     hole-free footprints with equal A / P_exp are themselves up to 6 % apart in
     this fixture. The stated tolerance is 10 % of ground heat flow per floor area.
     """
-    from epsm_core import EnergyPlusRunner
+    from epsm_core.runner import EnergyPlusRunner
     from epsm_core.settings import CompilerSettings, HourlyOutputRequest
 
     variable = "Surface Inside Face Conduction Heat Transfer Energy"

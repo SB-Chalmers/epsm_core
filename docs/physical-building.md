@@ -58,7 +58,8 @@ unchanged. This is a physical authoring assumption, not a renovation interventio
 Use a declared renovation measure when material additions/removals are intended.
 
 ```python
-from epsm_core import Building, thermal_construction
+from epsm_core import Building
+from epsm_core.building_adapter import thermal_construction
 from epsm_data.domain.enums import BuildingElement as Role
 
 building = Building(preset="illustrative-reference")
@@ -182,7 +183,7 @@ than a made-up efficiency.
 
 ```python
 from epsm_data import HVACTemplate
-from epsm_core import HVACSystem
+from epsm_core.building import HVACSystem
 
 template = HVACTemplate("project:minimum-flow", {
     "airflow": {"mechanical_vent_l_s_m2": 0.35},
@@ -234,7 +235,7 @@ selected heat-fraction schedule; Core does not silently cap them. The legacy
 equipment path retains its historical hourly radiant cap.
 
 ```python
-from epsm_core import GainPartitionSpec
+from epsm_core.specs import GainPartitionSpec
 
 partitions = GainPartitionSpec(
     policy="explicit",
@@ -325,7 +326,7 @@ climate context. For an existing spec, `source_spec_hash` identifies that spec a
 assignments, but leaves physical owner IDs absent when no authoring inventory exists.
 
 ```python
-from epsm_core import resolve_building
+from epsm_core.resolved import resolve_building
 
 spec_view = resolve_building(spec)  # spec is an existing complete BuildingSpec
 print(spec_view.source_kind, spec_view.source_spec_hash)
@@ -344,7 +345,8 @@ file I/O because the climate metadata is already present. This is a resolved-inp
 API; it does not imply migration of RC or other consumers.
 
 ```python
-from epsm_core import Building, Footprint, FoundationSpec
+from epsm_core import Building, Footprint
+from epsm_core.specs import FoundationSpec
 
 building = Building.from_footprint(
     Footprint.rectangle(10, 8),
@@ -376,8 +378,9 @@ provide known area, and explicit HVAC equipment provides counts; absent masses a
 
 ```python
 from epsm_core import Building
-from epsm_data import ConstructionOperation, RenovationMeasure, SystemOperation
-from epsm_data import reference_hvac_template
+from epsm_data import RenovationMeasure
+from epsm_data.renovation import ConstructionOperation, SystemOperation
+from epsm_data.catalogue import reference_hvac_template
 from epsm_data.domain.enums import BuildingElement as Role
 
 building = Building(preset="illustrative-reference")

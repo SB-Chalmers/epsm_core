@@ -1,7 +1,7 @@
 """Hourly supplied heat budgets are shared without inferring engine-only inputs."""
 import pytest
 
-from epsm_core import GainPartitionSpec, ScheduleSpec, UseSpec
+from epsm_core.specs import GainPartitionSpec, ScheduleSpec, UseSpec
 from epsm_core.gains import resolve_internal_gains
 
 

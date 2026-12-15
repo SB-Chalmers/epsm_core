@@ -16,7 +16,7 @@ from matplotlib.lines import Line2D
 from shapely.affinity import translate
 from shapely.geometry import MultiPolygon, Polygon, box, shape
 
-from epsm_core import GeometryPolicy, prepare_geometry
+from epsm_core.preparation import GeometryPolicy, prepare_geometry
 from epsm_core.preparation import component_contacts_preserved, polygons
 
 ROOT = Path(__file__).resolve().parents[1]

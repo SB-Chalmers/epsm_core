@@ -6,7 +6,7 @@ from pathlib import Path
 import numpy as np
 import pytest
 
-from epsm_core import EnergyPlusCompiler
+from epsm_core.compiler import EnergyPlusCompiler
 from epsm_core.surface_checks import properties, vertices
 from epsm_core.vertex_order import upper_left_vertices
 

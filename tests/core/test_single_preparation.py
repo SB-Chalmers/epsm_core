@@ -6,7 +6,9 @@ from io import StringIO
 
 import pytest
 
-from epsm_core import Building, EnergyPlusCompiler, Weather, preflight_energyplus
+from epsm_core import Building, Weather
+from epsm_core.compiler import EnergyPlusCompiler
+from epsm_core.preflight import preflight_energyplus
 from epsm_core.building import BuildingSnapshot
 from epsm_core.resolved import resolve_snapshot_inputs
 from epsm_core.specs.schedules import ScheduleSpec, hourly_schedule_scope

@@ -25,7 +25,8 @@ material quantities, independent renovation branches and immutable snapshots.
 The existing `BuildingSpec` and numerical APIs remain available during migration.
 
 ```python
-from epsm_core import Building, Weather, run_building
+from epsm_core import Building, Weather
+from epsm_core.building_adapter import run_building
 
 building = Building(preset="illustrative-reference")  # Explicit, named demonstration inputs.
 print(building)
@@ -56,7 +57,9 @@ Geometry inspection is the first checkpoint; constructions, weather and operatio
 Operational assumptions are explicit: choose `BuildingBuilder(building_use="residential")` to load the bundled, version-pinned Sveby 2.0 normal-use profile. `BuildingBuilder()` supplies no profile. Physical fabric, weather, leakage and installed systems remain explicit. See [bundled operational standards](../docs/standards.md) for the exact values, non-Sveby completion defaults and compliance limitations.
 
 ```python
-from epsm_core import Footprint, GeometrySpec, ZoningSpec, synthetic_context
+from epsm_core import Footprint
+from epsm_core.context import synthetic_context
+from epsm_core.specs import GeometrySpec, ZoningSpec
 from epsm_viewer import view_scene  # Optional display package; install its built wheel.
 
 geometry = GeometrySpec.from_footprint(

@@ -5,7 +5,8 @@ import json
 import pytest
 from pydantic import ValidationError
 
-from epsm_core import Building, BuildingSnapshot, EnergyPlusCompiler, Weather
+from epsm_core import Building, BuildingSnapshot, Weather
+from epsm_core.compiler import EnergyPlusCompiler
 from epsm_core.bridges import BRIDGED_ROLES, thermal_bridge_uplifts
 from epsm_core.quantities import quantity_takeoff
 

@@ -11,7 +11,7 @@ calculation.
 
 .. autoclass:: epsm_core.Engine
 
-.. autoclass:: epsm_core.EnergyPlusEngine
+.. autoclass:: epsm_core.engines.EnergyPlusEngine
    :members: check, run
 
 .. autoclass:: epsm_core.SimulationResult

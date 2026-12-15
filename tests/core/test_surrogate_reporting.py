@@ -1,4 +1,4 @@
-from epsm_core import CompilerSettings, HourlyOutputRequest
+from epsm_core.settings import CompilerSettings, HourlyOutputRequest
 from epsm_core.compiler import ENERGY_VARIABLES, EnergyPlusCompiler
 
 
@@ -22,7 +22,8 @@ def test_explicit_outputs_preserve_core_and_change_identity(building, energyplus
 
 
 def test_rotated_boundary_rounding_midpoint_is_not_an_open_edge(building, energyplus):
-    from epsm_core import Footprint, GeometrySpec
+    from epsm_core import Footprint
+    from epsm_core.specs import GeometrySpec
 
     # These shared vertices straddle a seven-decimal rounding midpoint when
     # reconstructed by subtraction/addition in opposite edge directions.

@@ -1,7 +1,8 @@
 """Optional raw evidence is portable; old provenance remains readable."""
 import pytest
 
-from epsm_core import Building, ProvenanceSpec, SourceRecord
+from epsm_core import Building
+from epsm_core.specs import ProvenanceSpec, SourceRecord
 
 
 def test_evidence_is_optional_and_roundtrips_without_changing_legacy_snapshot():

@@ -28,7 +28,7 @@ Examples
 --------
 Example::
 
-    from epsm_core import BuildingBuilder
+    from epsm_core.builder import BuildingBuilder
 
     builder = BuildingBuilder(building_use="residential")  # bundled Sveby residential operations
 """
@@ -60,7 +60,7 @@ class BuildingBuilder:
     --------
     Example::
 
-        from epsm_core import BuildingBuilder
+        from epsm_core.builder import BuildingBuilder
 
         builder = BuildingBuilder(building_use="residential")
         assert builder.profile.startswith("sveby.residential.v2.0")
@@ -118,7 +118,7 @@ class BuildingBuilder:
         --------
         Example::
 
-            from epsm_core import BuildingBuilder
+            from epsm_core.builder import BuildingBuilder
 
             standard = BuildingBuilder(building_use="residential")
             custom = BuildingBuilder(
@@ -136,7 +136,7 @@ class BuildingBuilder:
                 self.profile = None
                 self.assumptions = {}
                 return
-            from epsm_data import select_operating_profile
+            from epsm_data.profiles import select_operating_profile
 
             from .profile_resolution import resolve_operating_profile
 

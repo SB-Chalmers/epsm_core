@@ -2,7 +2,8 @@
 
 import argparse
 
-from epsm_core import BuildingPart, Footprint, GeometrySpec, ZoningSpec
+from epsm_core import Footprint
+from epsm_core.specs import BuildingPart, GeometrySpec, ZoningSpec
 
 
 def example_geometry(shape="courtyard", zoning="perimeter_core"):

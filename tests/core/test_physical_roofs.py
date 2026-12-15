@@ -6,16 +6,8 @@ import pytest
 from epsm_data.domain import ConstructionSet
 from epsm_data.domain.enums import BuildingElement as Role
 
-from epsm_core import (
-    Building,
-    BuildingPart,
-    Footprint,
-    GeometrySpec,
-    PartyWall,
-    RoofSpec,
-    Weather,
-    ZoningSpec,
-)
+from epsm_core import Building, Footprint, Weather
+from epsm_core.specs import BuildingPart, GeometrySpec, PartyWall, RoofSpec, ZoningSpec
 
 
 def model(roof, **geometry_changes):
@@ -268,7 +260,7 @@ def test_pitched_roof_preserves_main_shared_wall_and_no_windows(synthetic_weathe
 def test_physical_pitched_roof_runs_real_energyplus(shape, synthetic_weather, energyplus, tmp_path):
     if shape == "hip":
         pytest.importorskip("py_straight_skeleton")
-    from epsm_core import run_building
+    from epsm_core.building_adapter import run_building
 
     building = model(RoofSpec(shape=shape))
     result = run_building(

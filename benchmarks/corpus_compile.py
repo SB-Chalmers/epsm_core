@@ -7,7 +7,8 @@ from pathlib import Path
 from optimization import ROOT, EnergyPlusCompiler, dump, example_spec
 from shapely.geometry import shape
 
-from epsm_core import BuildingPart, Footprint, GeometrySpec
+from epsm_core import Footprint
+from epsm_core.specs import BuildingPart, GeometrySpec
 
 
 def main():

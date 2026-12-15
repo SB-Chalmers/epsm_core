@@ -3,7 +3,7 @@
 New GeometrySpec inputs enable `FootprintCleanupSpec()` by default: topology-preserving simplification at 0.01 m with a maximum 0.001 relative net and exchanged-outline area change and 0.01 relative perimeter change (version 2). Source rings stay in `geometry.parts`; `geometry.footprints`, heated-area properties, geometry preview, quantities and compilation use the prepared rings. Invalid source polygons are rejected rather than repaired automatically.
 
 ```python
-from epsm_core import FootprintCleanupSpec
+from epsm_core.specs import FootprintCleanupSpec
 
 # Reproduce source rings explicitly.
 geometry = geometry.updated(footprint_cleanup=FootprintCleanupSpec(enabled=False))

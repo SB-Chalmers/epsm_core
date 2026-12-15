@@ -6,7 +6,10 @@ I/O Reference ZoneInfiltration:DesignFlowRate / ZoneHVAC:IdealLoadsAirSystem.
 import numpy as np
 import pytest
 
-from epsm_core import EnergyPlusCompiler, EnergyPlusRunner, ProgramBlend, ScheduleSpec
+from epsm_core.compiler import EnergyPlusCompiler
+from epsm_core.programs import ProgramBlend
+from epsm_core.runner import EnergyPlusRunner
+from epsm_core.specs import ScheduleSpec
 from epsm_core.compiler import AIRFLOW_DIAGNOSTIC_VARIABLES
 
 

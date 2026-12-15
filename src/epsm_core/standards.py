@@ -27,8 +27,8 @@ Examples
 --------
 Example::
 
-    from epsm_data import select_operating_profile
-    from epsm_core import SvebyResidentialSpec
+    from epsm_data.profiles import select_operating_profile
+    from epsm_core.standards import SvebyResidentialSpec
 
     standard = SvebyResidentialSpec(select_operating_profile("multi_family").to_dict()["values"])
     use = standard.use_spec()
@@ -98,8 +98,8 @@ class SvebyResidentialSpec:
     --------
     Example::
 
-        from epsm_data import select_operating_profile
-        from epsm_core import SvebyResidentialSpec
+        from epsm_data.profiles import select_operating_profile
+        from epsm_core.standards import SvebyResidentialSpec
 
         definition = select_operating_profile("multi_family", version="2.0")
         standard = SvebyResidentialSpec(definition.to_dict()["values"])
@@ -360,8 +360,9 @@ class SvebyResidentialSpec:
         --------
         Example::
 
-            from epsm_data import select_operating_profile
-            from epsm_core import BuildingBuilder, SvebyResidentialSpec
+            from epsm_data.profiles import select_operating_profile
+            from epsm_core.builder import BuildingBuilder
+            from epsm_core.standards import SvebyResidentialSpec
 
             standard = SvebyResidentialSpec(select_operating_profile("multi_family").to_dict()["values"])
             assumptions = standard.building_assumptions(

@@ -6,13 +6,8 @@ from datetime import date, timedelta
 import pytest
 from profile_inputs import nonresidential_converter, residential_converter
 
-from epsm_core import (
-    BuildingBuilder,
-    SchedulePeriod,
-    ScheduleSpec,
-    UnconditionedExchangeSpec,
-    ZoneUseSpec,
-)
+from epsm_core.builder import BuildingBuilder
+from epsm_core.specs import SchedulePeriod, ScheduleSpec, UnconditionedExchangeSpec, ZoneUseSpec
 from epsm_core.compiler import EnergyPlusCompiler
 
 
@@ -114,7 +109,7 @@ def test_office_calendar_and_electrical_heat_boundary():
         active_dates=active_days(2023, 225),
         calendar_source="synthetic test calendar",
     )
-    from epsm_core import AirflowSpec, UseSpec
+    from epsm_core.specs import AirflowSpec, UseSpec
 
     use = UseSpec.model_validate(defaults["use"])
     electric = sum(use.equipment_fraction.hourly(2023)) * use.equipment_gain_w_m2 / 1000
@@ -138,7 +133,7 @@ def test_school_calendar_source_and_activity_counts():
         active_dates=active_days(2023, 220),
         calendar_source="synthetic test calendar",
     )
-    from epsm_core import UseSpec
+    from epsm_core.specs import UseSpec
 
     use = UseSpec.model_validate(defaults["use"])
     assert sum(use.occupancy_fraction.hourly(2023)) == 1320
@@ -180,7 +175,7 @@ def test_custom_actual_use_profile_retains_declared_evidence_status(building):
 
 
 def test_physical_zone_kind_override_is_applied(building, energyplus):
-    from epsm_core import ZoningSpec
+    from epsm_core.specs import ZoningSpec
 
     spec = building.updated(
         geometry=building.geometry.updated(zoning=ZoningSpec(mode="whole_building")),
@@ -268,7 +263,7 @@ def test_native_zone_operation_area_and_scheduled_airflow(building, energyplus):
 
 
 def test_native_cold_attic_exchange_is_separate_from_leakage(building, energyplus):
-    from epsm_core import RoofSpec
+    from epsm_core.specs import RoofSpec
 
     custom = building.updated(
         geometry=building.geometry.updated(roof=RoofSpec(topology="cold_attic")),

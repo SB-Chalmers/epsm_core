@@ -4,18 +4,9 @@ from types import SimpleNamespace
 
 import pytest
 
-from epsm_core import (
-    Building,
-    EnergyPlusEngine,
-    Engine,
-    Footprint,
-    GeometrySpec,
-    SimulationResult,
-    Weather,
-    available_engines,
-    engine,
-    engines,
-)
+from epsm_core import Building, Engine, Footprint, SimulationResult, Weather, available_engines, engine, engines
+from epsm_core.engines import EnergyPlusEngine
+from epsm_core.specs import GeometrySpec
 
 
 class _Toy:

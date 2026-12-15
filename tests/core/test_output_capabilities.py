@@ -9,13 +9,13 @@ def test_public_output_catalogue_has_normalized_and_explicit_zone_signals(
     monkeypatch, synthetic_weather
 ):
     import epsm_core
-    from epsm_core import output_capabilities
+    from epsm_core.outputs import output_capabilities
     from epsm_core.specs import DeliverySpec
 
     def forbidden(*args, **kwargs):
         raise AssertionError("Output discovery initialized EnergyPlus")
 
-    monkeypatch.setattr(epsm_core.EnergyPlusCompiler, "__init__", forbidden)
+    monkeypatch.setattr(epsm_core.compiler.EnergyPlusCompiler, "__init__", forbidden)
     building = Building(preset="illustrative-reference")
     building.hvac = building.hvac.with_changes(delivery=DeliverySpec())
     weather = Weather.from_epw(synthetic_weather)
@@ -32,7 +32,8 @@ def test_public_output_catalogue_has_normalized_and_explicit_zone_signals(
 
 
 def test_arbitrary_compiler_request_is_recorded_as_unverified():
-    from epsm_core import CompilerSettings, HourlyOutputRequest, output_capabilities
+    from epsm_core.outputs import output_capabilities
+    from epsm_core.settings import CompilerSettings, HourlyOutputRequest
 
     settings = CompilerSettings(hourly_outputs=(HourlyOutputRequest(name="Imaginary Energy"),))
     catalogue = output_capabilities(settings=settings)
@@ -44,7 +45,8 @@ def test_arbitrary_compiler_request_is_recorded_as_unverified():
 def test_guaranteed_normalized_descriptors_match_actual_engine_results(
     building, energyplus, tmp_path
 ):
-    from epsm_core import EnergyPlusRunner, output_capabilities
+    from epsm_core.outputs import output_capabilities
+    from epsm_core.runner import EnergyPlusRunner
 
     result = EnergyPlusRunner(energyplus).run(building, tmp_path / "engine")
     for descriptor in output_capabilities()["outputs"]:
@@ -56,7 +58,7 @@ def test_guaranteed_normalized_descriptors_match_actual_engine_results(
 
 
 def test_every_output_has_a_plain_label_and_one_sentence_description(synthetic_weather):
-    from epsm_core import output_capabilities
+    from epsm_core.outputs import output_capabilities
 
     building = Building(preset="illustrative-reference")
     catalogue = output_capabilities(building, weather=Weather.from_epw(synthetic_weather))
@@ -69,7 +71,7 @@ def test_every_output_has_a_plain_label_and_one_sentence_description(synthetic_w
 
 
 def test_delivered_energy_is_listed_as_derived_with_its_source():
-    from epsm_core import output_capabilities
+    from epsm_core.outputs import output_capabilities
     from epsm_core.specs import DeliverySpec, HeatingDeliverySpec
 
     (row,) = output_capabilities()["derived_outputs"]
@@ -87,7 +89,8 @@ def test_delivered_energy_is_listed_as_derived_with_its_source():
 def test_release_file_lists_everything_with_conditions(tmp_path):
     import json
 
-    from epsm_core import __version__, output_capabilities
+    from epsm_core import __version__
+    from epsm_core.outputs import output_capabilities
     from epsm_core.cli import main
 
     main(["--log-level", "OFF", "output-capabilities", str(tmp_path)])

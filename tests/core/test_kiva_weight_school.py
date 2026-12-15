@@ -6,7 +6,8 @@ from pathlib import Path
 
 import pytest
 
-from epsm_core import EnergyPlusCompiler, GeometrySpec
+from epsm_core.compiler import EnergyPlusCompiler
+from epsm_core.specs import GeometrySpec
 
 GEOMETRY = Path(__file__).parent / "fixtures/kiva_school_geometry.json"
 

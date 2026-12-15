@@ -5,7 +5,8 @@ from pathlib import Path
 
 import pytest
 
-from epsm_core import EnergyPlusCompiler, FoundationSpec, GroundTemperatureSpec
+from epsm_core.compiler import EnergyPlusCompiler
+from epsm_core.specs import FoundationSpec, GroundTemperatureSpec
 from epsm_core.failures import CompilationError
 from epsm_core.specs import (
     ApartmentLayoutSpec,
@@ -172,7 +173,7 @@ def test_courtyard_split_and_shallow_boundary(building, energyplus):
     ],
 )
 def test_energyplus_smoke(building, energyplus, tmp_path, zoning, basement):
-    from epsm_core import EnergyPlusRunner
+    from epsm_core.runner import EnergyPlusRunner
     from epsm_core.weather import climate_from_epw
 
     weather = Path(

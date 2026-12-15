@@ -7,7 +7,7 @@ import numpy as np
 import pytest
 from shapely.geometry import Polygon, box
 
-from epsm_core import EnergyPlusRunner
+from epsm_core.runner import EnergyPlusRunner
 from epsm_core.pipeline import resolve_geometry
 from epsm_core.roofs import (
     MAX_SLIVER_EAVE_LIFT_M,

@@ -4,7 +4,9 @@ import pytest
 from shapely.affinity import rotate
 from shapely.geometry import MultiPolygon, Polygon
 
-from epsm_core import BuildingPart, Footprint, GeometryPolicy, PartyWall, RoofSpec, prepare_geometry
+from epsm_core import Footprint
+from epsm_core.preparation import GeometryPolicy, prepare_geometry
+from epsm_core.specs import BuildingPart, PartyWall, RoofSpec
 from epsm_core.compiler import EnergyPlusCompiler
 from epsm_core.specs import ZoningSpec
 from epsm_core.surface_checks import validate_surfaces

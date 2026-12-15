@@ -1,10 +1,9 @@
 """Real EnergyPlus execution from explicit physical ground authoring."""
 import pytest
 
-from epsm_core import (
-    Building, Footprint, FoundationSpec, GeometrySpec, GroundTemperatureSpec,
-    Weather, run_building,
-)
+from epsm_core import Building, Footprint, Weather
+from epsm_core.building_adapter import run_building
+from epsm_core.specs import FoundationSpec, GeometrySpec, GroundTemperatureSpec
 
 
 @pytest.mark.energyplus

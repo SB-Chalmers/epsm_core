@@ -1,8 +1,10 @@
 """Explicit Data inputs for regression tests of Core's physical converters."""
 
-from epsm_data import select_dhw_profile, select_operating_profile
+from epsm_data.profiles import select_dhw_profile, select_operating_profile
 
-from epsm_core import DHWProfileSpec, SvebyNonResidentialSpec, SvebyResidentialSpec
+from epsm_core.dhw import DHWProfileSpec
+from epsm_core.nonresidential import SvebyNonResidentialSpec
+from epsm_core.standards import SvebyResidentialSpec
 
 
 def residential_converter():

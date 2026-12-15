@@ -6,7 +6,8 @@ import json
 import pytest
 from pydantic import ValidationError
 
-from epsm_core import Building, BuildingSnapshot, EnergyPlusCompiler, Footprint, Weather
+from epsm_core import Building, BuildingSnapshot, Footprint, Weather
+from epsm_core.compiler import EnergyPlusCompiler
 
 
 def test_thermal_bridge_is_optional_energy_input_but_not_quantity_input():
@@ -69,7 +70,8 @@ def test_thermal_bridge_reaches_compiler_without_changing_material_physics(
 
 
 def test_thermal_bridge_survives_snapshot_copy_and_renovation():
-    from epsm_data import ConstructionOperation, RenovationMeasure
+    from epsm_data import RenovationMeasure
+    from epsm_data.renovation import ConstructionOperation
     from epsm_data.domain.enums import BuildingElement as Role
 
     building = Building(preset="illustrative-reference", thermal_bridge_uplift_fraction=0.08)

@@ -5,7 +5,7 @@ import json
 import pytest
 from shapely.geometry import Polygon, box
 
-from epsm_core import GeometrySpec
+from epsm_core.specs import GeometrySpec
 from epsm_core.gis import (
     GisFootprint,
     footprint_from_geojson,
