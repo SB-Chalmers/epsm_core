@@ -8,7 +8,15 @@ import pytest
 from epsm_core import Building, Footprint, Weather
 from epsm_core.compiler import EnergyPlusCompiler
 from epsm_core.resolved import resolve_building
-from epsm_core.specs import BuildingPart, BalconySpec, FacadeOverride, OverhangSpec, WindowLayoutSpec, ZoneUseSpec, ZoningSpec
+from epsm_core.specs import (
+    BalconySpec,
+    BuildingPart,
+    FacadeOverride,
+    OverhangSpec,
+    WindowLayoutSpec,
+    ZoneUseSpec,
+    ZoningSpec,
+)
 
 
 def test_spec_resolution_is_deterministic_and_does_not_read_weather_files(
@@ -296,6 +304,7 @@ def test_complete_legacy_snapshot_keeps_original_identity_during_resolution(synt
 
 def test_targeted_wall_and_mass_nominal_constructions_keep_physical_ownership(synthetic_weather):
     from dataclasses import replace
+
     from epsm_data.domain.enums import BuildingElement as Role
 
     building = Building(preset="illustrative-reference")
