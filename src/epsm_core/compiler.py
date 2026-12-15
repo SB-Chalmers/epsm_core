@@ -348,7 +348,7 @@ class EnergyPlusCompiler:
         Raises
         ------
         FileNotFoundError
-            Rejected conditions: Set ENERGYPLUS_EXE to EnergyPlus 24.2 or pass energyplus=.
+            When EnergyPlus is not given, not in ENERGYPLUS_EXE and not on PATH.
         ValueError
             If the input or generated result violates the constraints described in Notes.
 
@@ -373,7 +373,11 @@ class EnergyPlusCompiler:
         self.geometry_cache = geometry_cache
         executable = energyplus or os.environ.get("ENERGYPLUS_EXE") or shutil.which("energyplus")
         if not executable:
-            raise FileNotFoundError("Set ENERGYPLUS_EXE to EnergyPlus 24.2 or pass energyplus=")
+            raise FileNotFoundError(
+                "EnergyPlus 24.2 was not found. Install it from https://energyplus.net/downloads, "
+                "then set ENERGYPLUS_EXE to its energyplus program, put it on PATH, or pass "
+                "energyplus='/path/to/energyplus'. The epsm_rc engine needs no EnergyPlus."
+            )
         self.executable = Path(executable).resolve()
         self.version = subprocess.check_output(
             [str(self.executable), "--version"], text=True

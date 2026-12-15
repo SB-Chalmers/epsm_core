@@ -72,7 +72,7 @@ class Weather:
 
     def __repr__(self):
         return bounded_summary(type(self).__name__, calendar_year=self.calendar_year,
-                               fingerprint=self.sha256)
+                               fingerprint=self.sha256[:12]) + "; try .validate() or .climate"
 
     __str__ = __repr__
 
