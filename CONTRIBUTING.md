@@ -17,8 +17,17 @@ EPSM Core follows the shared EPSM developer handbook. Read these before you star
 
 1. Open an issue that describes the change.
 2. Start a `feature/<what-it-does>` branch from `dev`.
-3. Install with `python -m pip install -e ".[dev,geometry,gis]"`. EnergyPlus 24.2 is
-   needed only for tests marked `energyplus`; point `ENERGYPLUS_EXE` at it.
+3. Install for development. The EPSM sibling packages are not on PyPI
+   yet, so the command installs them from their `dev` branches:
+
+   ```sh
+   python -m pip install -e ".[dev,geometry,gis]" \
+     "smhi2epw @ git+https://github.com/SB-Chalmers/smhi2epw.git@dev" \
+     "epsm_data @ git+https://github.com/SB-Chalmers/epsm_data.git@dev"
+   ```
+
+   EnergyPlus 24.2 is needed only for tests marked `energyplus`; point
+   `ENERGYPLUS_EXE` at it.
 4. Check your change with `ruff check src` and `python -m pytest -m "not energyplus"`.
 5. Add a user-facing entry under `# Unreleased` in `RELEASE_NOTES.md`.
 6. Open a pull request into `dev`.
