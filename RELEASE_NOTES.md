@@ -178,6 +178,12 @@ of [#170](https://github.com/SB-Chalmers/epsm_core/issues/170)).
   real projected coordinates, and assembles relations with courtyards and split outer
   rings. See [geometry](docs/geometry.md#footprints-from-gis-files-and-openstreetmap). (#133)
 
+## EnergyPlus build
+
+Core is now tested with the official re-release of EnergyPlus 24.2.0 (tag v24.2.0a, build
+94a887817b), which fixes two bugs in the original 24.2.0 and is the build every EPSM package
+uses. Results on the sample buildings are the same on both builds (#225).
+
 ## Fixed
 
 - **Roof boards insulate compact roofs.** A layer addition authored for the `ROOF` of
