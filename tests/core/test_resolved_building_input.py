@@ -8,7 +8,15 @@ import pytest
 from epsm_core import Building, Footprint, Weather
 from epsm_core.compiler import EnergyPlusCompiler
 from epsm_core.resolved import resolve_building
-from epsm_core.specs import BuildingPart, BalconySpec, FacadeOverride, OverhangSpec, WindowLayoutSpec, ZoneUseSpec, ZoningSpec
+from epsm_core.specs import (
+    BalconySpec,
+    BuildingPart,
+    FacadeOverride,
+    OverhangSpec,
+    WindowLayoutSpec,
+    ZoneUseSpec,
+    ZoningSpec,
+)
 
 
 def test_spec_resolution_is_deterministic_and_does_not_read_weather_files(
@@ -23,7 +31,7 @@ def test_spec_resolution_is_deterministic_and_does_not_read_weather_files(
     first = resolve_building(building)
     second = resolve_building(building)
     assert first.to_dict() == second.to_dict()
-    assert first.data["schema"] == "epsm.resolved_building/1"
+    assert first.data["schema"] == "epsm.resolved_building/2"
     assert first.source_kind == "building_spec"
     # A BuildingSpec source is identified by its stable physical hash; its
     # human-readable identifier remains available in the exported data.
@@ -53,7 +61,7 @@ def test_resolved_input_is_recursively_immutable_but_export_is_detached(building
     exported = resolved.to_dict()
     exported["schema"] = "mutated"
     exported["geometry"]["origin_m"][0] = 999
-    assert resolved.data["schema"] == "epsm.resolved_building/1"
+    assert resolved.data["schema"] == "epsm.resolved_building/2"
     assert resolved.to_dict()["geometry"]["origin_m"][0] != 999
 
 
@@ -212,7 +220,11 @@ def test_zone_operation_override_and_reference_area_are_preserved(building):
     )
     resolved = resolve_building(spec)
     zone = resolved.zones[selected]
-    assert resolved.to_dict()["zones"][selected]["operation"] == use.model_dump(mode="json")
+    stored = resolved.to_dict()
+    identity = stored["zones"][selected]["operation"]
+    assert stored["uses"][identity] == use.model_dump(mode="json")
+    assert zone["operation_id"] == identity
+    assert dict(zone["operation"])["equipment_gain_w_m2"] == use.equipment_gain_w_m2
     assert zone["operation_sources"] == ("synthetic resolved-input test",)
     assert zone["load_reference_area_m2"] == pytest.approx(reference_area)
     assert zone["load_reference_area_basis"] == "zone_override"
@@ -292,6 +304,7 @@ def test_complete_legacy_snapshot_keeps_original_identity_during_resolution(synt
 
 def test_targeted_wall_and_mass_nominal_constructions_keep_physical_ownership(synthetic_weather):
     from dataclasses import replace
+
     from epsm_data.domain.enums import BuildingElement as Role
 
     building = Building(preset="illustrative-reference")
@@ -320,3 +333,41 @@ def test_targeted_wall_and_mass_nominal_constructions_keep_physical_ownership(sy
     assert building.snapshot().sha256 == identity
     assert sum(item["area_m2"] for item in resolved.internal_mass) == pytest.approx(
         sum(element.area_m2 for element in building.elements if element.role == Role.INTERMEDIATE_FLOOR))
+
+
+def test_schema_two_stores_each_use_once_and_reads_schema_one(building):
+    from epsm_core.resolved import ResolvedBuildingInput, _canonical_json, _use_id
+
+    resolved = resolve_building(building)
+    stored = resolved.to_dict()
+    refs = {zone["operation"] for zone in stored["zones"].values()} - {None}
+    refs |= {stored["operations"]["use"]}
+    assert refs <= set(stored["uses"])
+    for identity, use in stored["uses"].items():
+        assert identity == _use_id(_canonical_json(use))
+    # Every zone sharing a use gets the same read-only mapping back.
+    in_place = [zone["operation"] for zone in resolved.zones.values() if zone["operation"]]
+    assert len({id(use) for use in in_place}) == len({z["operation_id"] for z in resolved.zones.values()} - {None})
+    assert resolved.operations["use"] is resolved.uses[stored["operations"]["use"]]
+    assert ResolvedBuildingInput.from_dict(stored)._json == resolved._json
+
+    # A schema-1 export, with every use written out in place, is still read as it was.
+    legacy = dict(stored, schema="epsm.resolved_building/1")
+    uses = legacy.pop("uses")
+    legacy["zones"] = {
+        name: dict(zone, operation=uses.get(zone["operation"]))
+        for name, zone in stored["zones"].items()
+    }
+    legacy["operations"] = dict(
+        stored["operations"],
+        use=uses[stored["operations"]["use"]],
+        common_use=uses.get(stored["operations"]["common_use"]),
+    )
+    old = ResolvedBuildingInput.from_dict(legacy)
+    for name, zone in old.zones.items():
+        assert zone["operation"] == resolved.zones[name]["operation"]
+    assert old.operations["use"] == resolved.operations["use"]
+
+    tampered = dict(stored, uses={k: dict(v, equipment_gain_w_m2=1) for k, v in uses.items()})
+    with pytest.raises(ValueError, match="disagrees with its content"):
+        ResolvedBuildingInput.from_dict(tampered)

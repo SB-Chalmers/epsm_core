@@ -1154,15 +1154,18 @@ def _validate_operation_hvac(use, airflow, delivery):
 _SCHEDULE_CHECKS: OrderedDict = OrderedDict()
 _SCHEDULE_CHECKS_LIMIT = 32
 _SCHEDULE_CHECKS_LOCK = Lock()
+_MISSING = object()
 
 
 def _schedule_check(kind, schedules, compute):
     """Return ``compute()`` for these schedules, reusing an earlier result."""
+    # Hashing a key hashes every hourly value, so look it up once (oldest
+    # entries are dropped first; hits do not reorder).
     key = (kind, *schedules)
     with _SCHEDULE_CHECKS_LOCK:
-        if key in _SCHEDULE_CHECKS:
-            _SCHEDULE_CHECKS.move_to_end(key)
-            return _SCHEDULE_CHECKS[key]
+        result = _SCHEDULE_CHECKS.get(key, _MISSING)
+    if result is not _MISSING:
+        return result
     result = compute()
     with _SCHEDULE_CHECKS_LOCK:
         _SCHEDULE_CHECKS[key] = result
@@ -1177,6 +1180,12 @@ def _schedule_bounds(schedule):
         values = schedule.all_values
         return min(values), max(values), sum(values)
     return _schedule_check("bounds", (schedule,), compute)
+
+
+def _within_unit_interval(schedule):
+    """Whether every declared value of a schedule lies in [0, 1]."""
+    low, high, _ = _schedule_bounds(schedule)
+    return 0 <= low <= high <= 1
 
 
 def _setpoints_overlap(heating, cooling):
@@ -1208,8 +1217,7 @@ def _validate_use_properties(values):
     if activity is not None and _schedule_bounds(activity)[0] <= 0:
         raise ValueError("Occupant activity must be positive W/person")
     heat_fraction = schedules.get("equipment_heat_fraction_schedule")
-    if heat_fraction is not None and not 0 <= _schedule_bounds(heat_fraction)[0] \
-            <= _schedule_bounds(heat_fraction)[1] <= 1:
+    if heat_fraction is not None and not _within_unit_interval(heat_fraction):
         raise ValueError("Equipment heat fraction schedule must lie in [0,1]")
     partitions = values.get("gain_partitions")
     if partitions is not None:
@@ -1226,8 +1234,7 @@ def _validate_use_properties(values):
             and float(values["equipment_heat_fraction"]) < .3 - 1e-12):
         raise ValueError("Legacy static radiant fraction exceeds available equipment heat; select explicit partitions")
     for name in ("occupancy_fraction", "equipment_fraction", "lighting_fraction", "dhw_fraction"):
-        if name in schedules and not 0 <= _schedule_bounds(schedules[name])[0] \
-                <= _schedule_bounds(schedules[name])[1] <= 1:
+        if name in schedules and not _within_unit_interval(schedules[name]):
             raise ValueError(f"{name} must lie in [0,1]")
     if (float(values.get("dhw_kwh_m2_year", 0)) and "dhw_fraction" in schedules
             and not _schedule_bounds(schedules["dhw_fraction"])[2]):
