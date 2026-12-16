@@ -26,7 +26,24 @@ def test_building_check_uses_the_shared_verb():
 
 def test_building_run_refuses_unready_buildings(synthetic_weather, tmp_path):
     with pytest.raises(ValueError, match="not ready"):
+        Building.empty().run(
+            weather=synthetic_weather, engine="energyplus", directory=tmp_path
+        )
+
+
+def test_building_run_defaults_to_rc(monkeypatch, synthetic_weather, tmp_path):
+    from epsm_core import engines
+
+    chosen = []
+
+    def create(name, **options):
+        chosen.append(name)
+        return engines.EnergyPlusEngine(**options)
+
+    monkeypatch.setattr(engines, "engine", create)
+    with pytest.raises(ValueError, match="not ready"):
         Building.empty().run(weather=synthetic_weather, directory=tmp_path)
+    assert chosen == ["rc"]
 
 
 def test_representations_suggest_the_next_step():

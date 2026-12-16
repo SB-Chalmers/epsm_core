@@ -42,7 +42,8 @@ result.table()                             # annual results; result.plot("monthl
 
 The preset contains illustrative teaching inputs. For a simulation, supply your
 own building assumptions, a local EPW and an EnergyPlus 24.2 installation, or
-install epsm_rc and use `engine="rc"`.
+install epsm_rc. `building.run()` uses the RC engine (`engine="rc"`) unless you
+name another, so the example passes `engine="energyplus"` explicitly.
 
 | Feature | Extra | External prerequisite |
 | --- | --- | --- |

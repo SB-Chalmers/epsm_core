@@ -58,6 +58,8 @@ def test_unknown_engine_names_what_is_installed(monkeypatch):
     _register(monkeypatch)
     with pytest.raises(ValueError, match="Install epsm_rc.*Choose one of: 'energyplus'"):
         engine("rc")
+    with pytest.raises(ValueError, match='engine="energyplus"'):
+        engine("rc")
     with pytest.raises(ValueError, match="No simulation engine named 'nope'"):
         engine("nope")
 

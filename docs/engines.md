@@ -23,7 +23,7 @@ The same verbs sit on the building itself:
 
 ```python
 building.check("rc")                                # Readiness for RC
-result = building.run(weather="stockholm.epw", engine="rc")
+result = building.run(weather="stockholm.epw")      # RC is the default engine
 result.table()                                      # annual results, one row
 result.plot("monthly")                              # monthly heating, a Matplotlib Figure
 result.export("result.xlsx")                        # .json, .csv or .xlsx
@@ -32,6 +32,11 @@ result.export("result.xlsx")                        # .json, .csv or .xlsx
 Results follow the handbook's results shape: `table()`, `to_dataframe()` (one row
 per hour), `plot(kind)` and `export(path)`, plus `to_dict()`/`from_dict()` for the
 [published format](schemas.md). Tables and plots need `pip install "epsm_core[results]"`.
+
+`building.run()` uses RC when no engine is named, with RC's registered default
+settings (`engine("rc").assumptions` lists them). Pass `engine="energyplus"` for
+EnergyPlus. Without epsm_rc installed, the default fails with a message that says
+to install it or to pass `engine="energyplus"`.
 
 ## The interface
 
