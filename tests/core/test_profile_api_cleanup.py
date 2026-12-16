@@ -52,3 +52,38 @@ def test_footprint_and_engine_print_one_short_line_with_a_next_step():
     ring = tuple((float(i), float(i * i)) for i in range(400))
     for text in (repr(Footprint(exterior=ring)), repr(engine('energyplus', energyplus='/x' * 200))):
         assert '; try ' in text and len(text) <= 160 and '\n' not in text
+
+
+def test_missing_energyplus_and_weather_printout_name_the_next_step(monkeypatch, synthetic_weather):
+    import shutil
+
+    import pytest
+
+    from epsm_core import Weather
+    from epsm_core.compiler import EnergyPlusCompiler
+
+    monkeypatch.delenv("ENERGYPLUS_EXE", raising=False)
+    monkeypatch.setattr(shutil, "which", lambda name: None)
+    with pytest.raises(FileNotFoundError) as caught:
+        EnergyPlusCompiler()
+    message = str(caught.value)
+    for part in ("energyplus.net/downloads", "ENERGYPLUS_EXE", "energyplus=", "epsm_rc"):
+        assert part in message
+
+    shown = repr(Weather.from_epw(synthetic_weather))
+    assert "\n" not in shown and len(shown) <= 160
+    assert shown.endswith("; try .validate() or .climate")
+
+
+def test_engines_have_one_short_name_each():
+    import pytest
+
+    from epsm_core import Building, engine
+
+    for unknown in ("eplus", "foo"):
+        with pytest.raises(ValueError, match="Choose one of: 'energyplus'"):
+            engine(unknown)
+    building = Building(preset="illustrative-reference")
+    assert building.readiness(engine="rc").ready == building.readiness(engine="epsm_rc").ready
+    with pytest.raises(ValueError, match="use 'rc' or 'energyplus'"):
+        building.readiness(engine="eplus")

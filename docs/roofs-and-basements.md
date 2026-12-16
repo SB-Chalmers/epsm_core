@@ -153,6 +153,23 @@ explicitly regenerates geometry, reviews the new shell targets and assigns the
 missing constructions. Input completeness and accepted geometry do not establish
 accuracy against EPC measurements.
 
+### Basements partly above grade
+
+`GeometrySpec.basement_wall_above_grade_m` is the height of the basement walls
+above the surrounding ground, for example 1.0 m for a basement with a raised
+plinth. The ground floor stays at z = 0 and grade lies that far below it. Each
+basement wall is split at grade into two elements of the same construction:
+`<facade>.basement_wall` against the ground and `<facade>.basement_wall_above_grade`
+to outdoor air. The height must be less than the basement depth, and the default
+`0` writes the same geometry, JSON and hashes as before.
+
+EnergyPlus places its ground plane at z = 0, so the compiler raises the whole model
+by this height (`energyplus_vertical_offset_m` in the compilation report). Relative
+positions, and so shading and heat transfer geometry, do not change. Kiva sees only
+the part below grade. epsm_rc models the same case: the walls above grade are
+ordinary walls to outdoor air with solar gains, and only the part below grade
+enters ISO 13370 (epsm_rc#150).
+
 Old basement snapshots likewise retain their original `Ground` metadata on the
 floor at grade. Their unchanged identity is preserved, but current energy
 readiness rejects that obsolete boundary instead of silently changing it.

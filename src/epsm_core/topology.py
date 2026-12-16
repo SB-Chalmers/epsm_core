@@ -1160,11 +1160,14 @@ def graph_from_cells(spec, polygons, cells):
                     area=patch.area,
                 )
         neighbors = [cells[j] for j in tree.query(cell.polygon, predicate="intersects") if j != i]
+        # A partly exposed basement wall is cut at grade: outdoor air above, ground below.
+        grade = -geometry.basement_wall_above_grade_m if cell.kind == "basement" else None
         levels = sorted(
             {
                 cell.bottom,
                 cell.top,
                 *(z for c in cells for z in (c.bottom, c.top) if cell.bottom < z < cell.top),
+                *((grade,) if grade is not None and cell.bottom < grade < cell.top else ()),
             }
         )
         for ei, (_, a, b) in enumerate(facade_edges(cell.polygon, cell.part.identifier)):
@@ -1235,7 +1238,8 @@ def graph_from_cells(spec, polygons, cells):
                     elif is_party_contact:
                         boundary = "Adiabatic"
                     elif cell.kind == "basement":
-                        boundary, role = "Ground", "basement_wall"
+                        exposed = grade is not None and bottom >= grade - GRID and grade < cell.top
+                        boundary, role = ("Outdoors" if exposed else "Ground"), "basement_wall"
                     if not cell.conditioned and not other and role in ("wall", "basement_wall"):
                         role = "unconditioned_" + role
                     surface = add(

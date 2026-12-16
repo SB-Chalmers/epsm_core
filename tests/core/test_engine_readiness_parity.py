@@ -17,7 +17,7 @@ class CoreRCReadiness:
     name = "epsm_rc"
 
     def check(self, building, *, weather=None):
-        return building.readiness(engine="epsm_rc", weather=weather)
+        return building.readiness(engine="epsm_rc")
 
 
 def _rc_engines():

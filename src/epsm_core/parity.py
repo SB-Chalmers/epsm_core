@@ -67,12 +67,6 @@ READINESS_EXCEPTIONS = (
         "operated zones and unconditioned parts need the default ISO 52016-1 network.",
         "permanent"),
     ReadinessException(
-        "rc-basement-outdoor-faces", "epsm_rc",
-        "Unconditioned basements with faces to outdoor air are not supported",
-        "RC's unconditioned basement zone has ground and house boundaries only; "
-        "basement walls above grade are not modelled yet.",
-        "planned", "epsm_rc (Phase 2)"),
-    ReadinessException(
         "rc-iso13370-shared-basement", "epsm_rc", "iso13370_periodic_approximation",
         "The ISO 13370 periodic ground method needs one basement per building part. "
         "The default conductance multiplier runs these buildings.",
@@ -208,6 +202,10 @@ def parity_buildings():
     building.unconditioned_exchange = (UnconditionedExchangeSpec(
         zone_kind="basement", outdoor_air_ach=0.5, source="parity check"),)
     cases["ventilated unconditioned basement"] = building
+    building = house(basement_depth_m=2.5, basement_wall_above_grade_m=1.0)
+    building.unconditioned_exchange = (UnconditionedExchangeSpec(
+        zone_kind="basement", outdoor_air_ach=0.3, source="parity check"),)
+    cases["unconditioned basement with walls above grade"] = building
 
     cases["cold attic"] = house(roof=RoofSpec(shape="gable", pitch_deg=30))
     cases["conditioned attic"] = house(roof=RoofSpec(shape="gable", pitch_deg=30,

@@ -1,9 +1,11 @@
 # Unreleased (after the year-end release)
 
 - Resolved inputs use schema `epsm.resolved_building/2`, which stores each distinct use, with its hourly schedules, once under `uses` and refers to it by a content ID. `ResolvedBuildingInput.zones` and `.operations` still give each use in place (plus `operation_id`, `use_id` and `common_use_id`), and schema 1 is still read. Snapshot IDs and spec hashes do not change; the resolved JSON is about a third of its former size. Together with the two earlier steps, `resolve_snapshot_inputs` and reading its zones and surfaces take 49 ms instead of 97 ms on a 4-storey stand-in (#207). Schedule range checks also look each schedule up once.
+- A basement can stand partly above grade: `GeometrySpec.basement_wall_above_grade_m` splits each basement wall at grade into a part against the ground and a part to outdoor air (`<facade>.basement_wall_above_grade`). EnergyPlus models are raised so their ground plane is at grade. The default `0` keeps existing geometry and hashes. epsm_rc runs these buildings too, so the RC readiness exception `rc-basement-outdoor-faces` is gone (#221, epsm_rc#150).
 
 # Unreleased
 
+- When EnergyPlus is not found, the error says where to download version 24.2, the three ways to point at it (`ENERGYPLUS_EXE`, `PATH` or `energyplus=`) and that the `epsm_rc` engine needs none. `Weather` prints one short line that ends with a next step (#217).
 - Restoring a snapshot skips work on inputs that are already validated: equal element constructions are decoded once, the freshly decoded construction set and HVAC system are not copied again, the restored state is serialised only when `snapshot()` needs it, and unchanged use schedules are range-checked once per content. With the earlier 20 % speed-up, `resolve_snapshot_inputs` is about 1.6 times as fast as before either change, with byte-identical resolved inputs (#207).
 - With heating delivery, `apply_delivery` now also reports `dhw_carrier_input_kwh`: the energy the heating system buys to heat domestic hot water (demand divided by efficiency and any heat-pump COP, with no distribution loss). EnergyPlus and RC runs both report it. Buildings with an exhaust-air heat pump are unchanged, because it already covers hot water. Existing outputs do not change (#214).
 - `resolve_snapshot_inputs` is about 20 % faster: each hourly use schedule is encoded once instead of once per zone, and `BuildingSnapshot.to_building()` no longer re-encodes the snapshot it came from. The resolved inputs are byte-identical (#207).
@@ -12,6 +14,15 @@
 - `BuildingSnapshot.quantities()` is computed once per snapshot content and shared, instead of rebuilding the Building on every call. On a six-building `Portfolio.evaluate` run with RC this saves about 12 %; results are unchanged (#204).
 
 ## Renamed or removed
+
+One name per engine: write `"rc"` or `"energyplus"`. `Building.readiness(engine="rc")` is
+accepted as `engine("rc")` already was, and `"epsm_rc"`, the name results store, still works.
+The undocumented short form `engine("eplus")` is removed with no alias; use
+`engine("energyplus")`. An unknown engine names the valid choices (#220).
+
+`Building.readiness(weather=...)` is removed with no alias: the argument was accepted
+and never used. Call `Building.readiness(engine=...)`; `Building.check(weather=...)` and
+`Engine.check(building, weather=...)` keep their `weather` argument (#229).
 
 The top level of `epsm_core` is now a short list: `Building`, `BuildingSnapshot`,
 `Weather`, `Footprint`, `Readiness`, `SimulationResult`, `engine`, `Engine`,
@@ -175,6 +186,12 @@ of [#170](https://github.com/SB-Chalmers/epsm_core/issues/170)).
   `epsm_rc.gis_footprint`, which can now deprecate its copy; unlike that copy it keeps
   real projected coordinates, and assembles relations with courtyards and split outer
   rings. See [geometry](docs/geometry.md#footprints-from-gis-files-and-openstreetmap). (#133)
+
+## EnergyPlus build
+
+Core is now tested with the official re-release of EnergyPlus 24.2.0 (tag v24.2.0a, build
+94a887817b), which fixes two bugs in the original 24.2.0 and is the build every EPSM package
+uses. Results on the sample buildings are the same on both builds (#225).
 
 ## Fixed
 
