@@ -52,9 +52,14 @@ install epsm_rc and use `engine="rc"`.
 | GIS footprints | `gis` | none |
 | PV yield | `pv` | none |
 | Result tables and plots | `results` | none |
-| EnergyPlus runs | none | EnergyPlus 24.2 (`ENERGYPLUS_EXE`) |
+| EnergyPlus runs | none | EnergyPlus 24.2.0, the official re-release, build 94a887817b (`ENERGYPLUS_EXE`) |
 | API reference build | `docs` | none |
 Interactive browser and notebook display uses the separate `epsm_viewer` package.
+
+Two official builds report EnergyPlus version 24.2.0: the original release and a
+re-release with two bug fixes ([v24.2.0a](https://github.com/NatLabRockies/EnergyPlus/releases/tag/v24.2.0a),
+build 94a887817b). Core is tested with the re-release, which the EnergyPlus team
+recommends; `energyplus --version` shows the build.
 
 For material-backed U-value assumptions, use the explicit
 [`solve_element_insulation` / `Building.assign_element_u_value` operations](docs/physical-building.md#authoring-an-opaque-u-value-through-actual-layer-thickness).

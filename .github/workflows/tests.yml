@@ -72,15 +72,15 @@ jobs:
       uses: actions/cache@v4
       with:
         path: ${{ runner.temp }}/energyplus
-        key: energyplus-${{ runner.os }}-${{ runner.arch }}-ubuntu22.04-24.2.0-e7ecb2d53b
+        key: energyplus-${{ runner.os }}-${{ runner.arch }}-ubuntu22.04-24.2.0-94a887817b
     - name: Install required EnergyPlus 24.2
       if: steps.energyplus-cache.outputs.cache-hit != 'true'
       env:
         GH_TOKEN: ${{ github.token }}
       run: |
-        gh release download v24.2.0 --repo NatLabRockies/EnergyPlus --pattern 'EnergyPlus-24.2.0-e7ecb2d53b-Linux-Ubuntu22.04-x86_64.tar.gz' --dir "$RUNNER_TEMP"
+        gh release download v24.2.0a --repo NatLabRockies/EnergyPlus --pattern 'EnergyPlus-24.2.0-94a887817b-Linux-Ubuntu22.04-x86_64.tar.gz' --dir "$RUNNER_TEMP"
         mkdir -p "$RUNNER_TEMP/energyplus"
-        tar -xzf "$RUNNER_TEMP/EnergyPlus-24.2.0-e7ecb2d53b-Linux-Ubuntu22.04-x86_64.tar.gz" -C "$RUNNER_TEMP/energyplus" --strip-components=1
+        tar -xzf "$RUNNER_TEMP/EnergyPlus-24.2.0-94a887817b-Linux-Ubuntu22.04-x86_64.tar.gz" -C "$RUNNER_TEMP/energyplus" --strip-components=1
     - name: Select required EnergyPlus 24.2
       run: |
         test -x "$RUNNER_TEMP/energyplus/energyplus"
