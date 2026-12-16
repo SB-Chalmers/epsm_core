@@ -1,3 +1,7 @@
+# Unreleased (after the year-end release)
+
+- A basement can stand partly above grade: `GeometrySpec.basement_wall_above_grade_m` splits each basement wall at grade into a part against the ground and a part to outdoor air (`<facade>.basement_wall_above_grade`). EnergyPlus models are raised so their ground plane is at grade. The default `0` keeps existing geometry and hashes. epsm_rc runs these buildings too, so the RC readiness exception `rc-basement-outdoor-faces` is gone (#221, epsm_rc#150).
+
 # Unreleased
 
 - When EnergyPlus is not found, the error says where to download version 24.2, the three ways to point at it (`ENERGYPLUS_EXE`, `PATH` or `energyplus=`) and that the `epsm_rc` engine needs none. `Weather` prints one short line that ends with a next step (#217).
