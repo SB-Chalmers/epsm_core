@@ -1454,7 +1454,7 @@ class Building:
         'geometry'
         """
         if engine is None:
-            return self.readiness(weather=weather)
+            return self.readiness()
         from .engines import engine as create
 
         return create(engine).check(self, weather=weather)
@@ -1487,7 +1487,7 @@ class Building:
 
         return create(engine, **options).run(self, weather=weather, directory=directory)
 
-    def readiness(self, purpose="energy", *, engine=None, weather=None, rc_context_shading=None,
+    def readiness(self, purpose="energy", *, engine=None, rc_context_shading=None,
                   rc_overhang_shading=None, rc_facade_detail_shading=None):
         """Check physical inputs and the caller's declared RC shading capabilities.
 

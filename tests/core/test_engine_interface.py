@@ -17,7 +17,7 @@ class _Toy:
         self.options = options
 
     def check(self, building, *, weather=None):
-        return building.readiness(weather=weather)
+        return building.readiness()
 
     def run(self, building, *, weather, directory=None):
         raise NotImplementedError
@@ -83,3 +83,10 @@ def test_energyplus_engine_runs_a_building(energyplus, synthetic_weather, tmp_pa
     assert isinstance(result, SimulationResult)
     assert result.diagnostics["building_snapshot_id"] == building.snapshot().sha256
     assert result.scalars
+
+
+def test_building_readiness_takes_no_weather():
+    from epsm_core import Building
+
+    with pytest.raises(TypeError, match="weather"):
+        Building.empty().readiness(weather=None)

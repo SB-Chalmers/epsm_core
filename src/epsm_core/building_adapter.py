@@ -169,7 +169,7 @@ def to_spec(building, weather, *, geometry_cache=None):
 
 def _prepare_spec(building, weather, *, geometry_cache=None, engine=None):
     """Convert and validate once, retaining geometry and owners for resolved export."""
-    building.readiness(engine=engine, weather=weather).require()
+    building.readiness(engine=engine).require()
     if isinstance(weather, Weather):
         climate = weather.climate
     elif isinstance(weather, ClimateSpec):

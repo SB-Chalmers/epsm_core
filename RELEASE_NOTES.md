@@ -15,6 +15,10 @@ accepted as `engine("rc")` already was, and `"epsm_rc"`, the name results store,
 The undocumented short form `engine("eplus")` is removed with no alias; use
 `engine("energyplus")`. An unknown engine names the valid choices (#220).
 
+`Building.readiness(weather=...)` is removed with no alias: the argument was accepted
+and never used. Call `Building.readiness(engine=...)`; `Building.check(weather=...)` and
+`Engine.check(building, weather=...)` keep their `weather` argument (#229).
+
 The top level of `epsm_core` is now a short list: `Building`, `BuildingSnapshot`,
 `Weather`, `Footprint`, `Readiness`, `SimulationResult`, `engine`, `Engine`,
 `available_engines` and `apply_delivery`. The other 106 names are imported from their
