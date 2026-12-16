@@ -14,6 +14,12 @@
 
 ## Renamed or removed
 
+`Building.run()` now uses the RC engine when no engine is named: `engine="rc"`
+replaces `engine="energyplus"` as the default, the same default as epsm's
+`Building.simulate()` and `evaluate()`. Pass `engine="energyplus"` to keep EnergyPlus.
+Without epsm_rc installed, the error says to install it or to pass
+`engine="energyplus"` (#233).
+
 One name per engine: write `"rc"` or `"energyplus"`. `Building.readiness(engine="rc")` is
 accepted as `engine("rc")` already was, and `"epsm_rc"`, the name results store, still works.
 The undocumented short form `engine("eplus")` is removed with no alias; use
