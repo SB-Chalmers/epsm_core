@@ -17,8 +17,7 @@ model used across EPSM and runs EnergyPlus simulations when you are ready.
 
 ## Getting started
 
-Requires Python 3.11+ and Git. Access to the EPSM dependency repositories is
-required for the source installation below.
+Requires Python 3.11+ and Git.
 
 ```sh
 git clone https://github.com/SB-Chalmers/epsm_core.git
