@@ -118,7 +118,7 @@ class EnergyPlusEngine:
         Readiness
             Missing inputs and unsupported features; true when ready.
         """
-        return _as_building(building).readiness(engine=self.name, weather=weather)
+        return _as_building(building).readiness(engine=self.name)
 
     def run(self, building, *, weather, directory=None):
         """Simulate one year with EnergyPlus.
