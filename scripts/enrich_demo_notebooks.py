@@ -354,7 +354,7 @@ COMMENT_CORRECTIONS = {
     '# This will create a building with default parameters. ': '# This uses explicit demo assumptions from examples/building.py, not universal package defaults.',
     '# You can modify the parameters in the building() function to create different types of buildings.': '# Use validated b.updated(...) replacements to vary one input while retaining the baseline.',
     "# Non-interactive preview of the building's geometry.": '# preview() shows a static image and, by default, an embedded interactive widget.',
-    '# prepare_geometry is a function imported from epsm_core.geometry.': '# prepare_geometry is exported by epsm_core and implemented in epsm_core.preparation.',
+    '# prepare_geometry is a function imported from epsm_core.geometry.': '# prepare_geometry is imported from epsm_core.preparation.',
     '# Precision: The number of decimal places to round coordinates to.': '# precision_m: coordinate grid spacing in metres (0.001 m is a 1 mm grid).',
     '# Simplification: Whether to simplify the geometry to reduce the number of vertices.': '# simplification_m: distance tolerance in metres for simplifying the outline.',
     '# Max Displacement m: The maximum distance that a vertex can be moved during simplification. and so on..': '# max_displacement_m: the permitted boundary displacement; area and perimeter limits are separate.',
