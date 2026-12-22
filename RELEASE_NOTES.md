@@ -5,6 +5,7 @@
 
 # Unreleased
 
+- A basement can stand partly above grade: `GeometrySpec.basement_wall_above_grade_m` splits each basement wall at grade into a part against the ground and a part to outdoor air (`<facade>.basement_wall_above_grade`). EnergyPlus models are raised so their ground plane is at grade. The default `0` keeps existing geometry and hashes. epsm_rc runs these buildings too, so the RC readiness exception `rc-basement-outdoor-faces` is gone (#221, epsm_rc#150).
 - When EnergyPlus is not found, the error says where to download version 24.2, the three ways to point at it (`ENERGYPLUS_EXE`, `PATH` or `energyplus=`) and that the `epsm_rc` engine needs none. `Weather` prints one short line that ends with a next step (#217).
 - Restoring a snapshot skips work on inputs that are already validated: equal element constructions are decoded once, the freshly decoded construction set and HVAC system are not copied again, the restored state is serialised only when `snapshot()` needs it, and unchanged use schedules are range-checked once per content. With the earlier 20 % speed-up, `resolve_snapshot_inputs` is about 1.6 times as fast as before either change, with byte-identical resolved inputs (#207).
 - With heating delivery, `apply_delivery` now also reports `dhw_carrier_input_kwh`: the energy the heating system buys to heat domestic hot water (demand divided by efficiency and any heat-pump COP, with no distribution loss). EnergyPlus and RC runs both report it. Buildings with an exhaust-air heat pump are unchanged, because it already covers hot water. Existing outputs do not change (#214).
@@ -14,6 +15,12 @@
 - `BuildingSnapshot.quantities()` is computed once per snapshot content and shared, instead of rebuilding the Building on every call. On a six-building `Portfolio.evaluate` run with RC this saves about 12 %; results are unchanged (#204).
 
 ## Renamed or removed
+
+`Building.run()` now uses the RC engine when no engine is named: `engine="rc"`
+replaces `engine="energyplus"` as the default, the same default as epsm's
+`Building.simulate()` and `evaluate()`. Pass `engine="energyplus"` to keep EnergyPlus.
+Without epsm_rc installed, the error says to install it or to pass
+`engine="energyplus"` (#233).
 
 One name per engine: write `"rc"` or `"energyplus"`. `Building.readiness(engine="rc")` is
 accepted as `engine("rc")` already was, and `"epsm_rc"`, the name results store, still works.
