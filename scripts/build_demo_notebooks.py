@@ -23,7 +23,65 @@ import numpy as np
 import pandas as pd
 import matplotlib.pyplot as plt
 from IPython.display import display
-from epsm_core import *
+from epsm_core import Footprint, SimulationResult
+from epsm_core.builder import BuildingBuilder
+from epsm_core.compiler import CompilationReport, EnergyPlusCompiler
+from epsm_core.context import synthetic_context
+from epsm_core.district import DistrictPlan
+from epsm_core.preparation import GeometryPolicy, GeometryPreparationResult, prepare_geometry
+from epsm_core.pv import run_pvwatts
+from epsm_core.quantities import quantity_takeoff
+from epsm_core.renovation import (
+    AddInsulation,
+    ChangeAirflow,
+    InstallFVP,
+    InstallPV,
+    ReplaceGlazing,
+    apply_renovation,
+)
+from epsm_core.runner import EnergyPlusRunner, SimulationError
+from epsm_core.scene import scene_data
+from epsm_core.settings import CompilerSettings, HourlyOutputRequest
+from epsm_core.specs import (
+    AirflowSpec,
+    ApartmentLayoutSpec,
+    ApartmentType,
+    AssessmentReference,
+    BalconySpec,
+    BuildingPart,
+    BuildingSpec,
+    ClimateSpec,
+    ConstructionSpec,
+    ContextBuilding,
+    ContextSpec,
+    DatasetReference,
+    DeliverySpec,
+    EnvelopeSpec,
+    FVPSpec,
+    FacadeOverride,
+    FacadeSpec,
+    FoundationSpec,
+    GeometrySpec,
+    GlazingSpec,
+    GroundTemperatureSpec,
+    LayerSpec,
+    MaterialSpec,
+    OverhangSpec,
+    PVSpec,
+    PartyWall,
+    PhysicalQuantity,
+    ProvenanceSpec,
+    QuantityChange,
+    RenewablesSpec,
+    RenovationRecord,
+    RoofSpec,
+    ScheduleSpec,
+    SourceRecord,
+    UseSpec,
+    WindowLayoutSpec,
+    ZoningSpec,
+)
+from epsm_core.weather import climate_from_epw
 from epsm_viewer import scene_widget, view_scene, write_scene
 from demo.support.common import (building, geometry, epw, engine, workspace, table,
                                  plans, preview, bars, weather_frame, result_frame, result_plots)
