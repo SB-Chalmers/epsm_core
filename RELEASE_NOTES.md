@@ -1,6 +1,7 @@
 # Unreleased
 
 - Core's file reading and writing now lives in one module, `epsm_core.io`: run receipts, diagnostics, schemas, result exports, the EnergyPlus SQL reader, GeoJSON and Overpass inputs, and source fingerprints. The other modules decide what goes in each file and call it. Every file has the same bytes as before, and `epsm_core.weather.file_sha256` is unchanged. Text files are now always written as UTF-8, which only changes anything on systems whose default encoding is not UTF-8 (#202).
+- A basement can stand partly above grade: `GeometrySpec.basement_wall_above_grade_m` splits each basement wall at grade into a part against the ground and a part to outdoor air (`<facade>.basement_wall_above_grade`). EnergyPlus models are raised so their ground plane is at grade. The default `0` keeps existing geometry and hashes. epsm_rc runs these buildings too, so the RC readiness exception `rc-basement-outdoor-faces` is gone (#221, epsm_rc#150).
 - When EnergyPlus is not found, the error says where to download version 24.2, the three ways to point at it (`ENERGYPLUS_EXE`, `PATH` or `energyplus=`) and that the `epsm_rc` engine needs none. `Weather` prints one short line that ends with a next step (#217).
 - Restoring a snapshot skips work on inputs that are already validated: equal element constructions are decoded once, the freshly decoded construction set and HVAC system are not copied again, the restored state is serialised only when `snapshot()` needs it, and unchanged use schedules are range-checked once per content. With the earlier 20 % speed-up, `resolve_snapshot_inputs` is about 1.6 times as fast as before either change, with byte-identical resolved inputs (#207).
 - With heating delivery, `apply_delivery` now also reports `dhw_carrier_input_kwh`: the energy the heating system buys to heat domestic hot water (demand divided by efficiency and any heat-pump COP, with no distribution loss). EnergyPlus and RC runs both report it. Buildings with an exhaust-air heat pump are unchanged, because it already covers hot water. Existing outputs do not change (#214).
@@ -11,10 +12,20 @@
 
 ## Renamed or removed
 
+`Building.run()` now uses the RC engine when no engine is named: `engine="rc"`
+replaces `engine="energyplus"` as the default, the same default as epsm's
+`Building.simulate()` and `evaluate()`. Pass `engine="energyplus"` to keep EnergyPlus.
+Without epsm_rc installed, the error says to install it or to pass
+`engine="energyplus"` (#233).
+
 One name per engine: write `"rc"` or `"energyplus"`. `Building.readiness(engine="rc")` is
 accepted as `engine("rc")` already was, and `"epsm_rc"`, the name results store, still works.
 The undocumented short form `engine("eplus")` is removed with no alias; use
 `engine("energyplus")`. An unknown engine names the valid choices (#220).
+
+`Building.readiness(weather=...)` is removed with no alias: the argument was accepted
+and never used. Call `Building.readiness(engine=...)`; `Building.check(weather=...)` and
+`Engine.check(building, weather=...)` keep their `weather` argument (#229).
 
 The top level of `epsm_core` is now a short list: `Building`, `BuildingSnapshot`,
 `Weather`, `Footprint`, `Readiness`, `SimulationResult`, `engine`, `Engine`,
@@ -178,6 +189,12 @@ of [#170](https://github.com/SB-Chalmers/epsm_core/issues/170)).
   `epsm_rc.gis_footprint`, which can now deprecate its copy; unlike that copy it keeps
   real projected coordinates, and assembles relations with courtyards and split outer
   rings. See [geometry](docs/geometry.md#footprints-from-gis-files-and-openstreetmap). (#133)
+
+## EnergyPlus build
+
+Core is now tested with the official re-release of EnergyPlus 24.2.0 (tag v24.2.0a, build
+94a887817b), which fixes two bugs in the original 24.2.0 and is the build every EPSM package
+uses. Results on the sample buildings are the same on both builds (#225).
 
 ## Fixed
 

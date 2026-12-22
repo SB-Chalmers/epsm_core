@@ -1454,12 +1454,12 @@ class Building:
         'geometry'
         """
         if engine is None:
-            return self.readiness(weather=weather)
+            return self.readiness()
         from .engines import engine as create
 
         return create(engine).check(self, weather=weather)
 
-    def run(self, *, weather, engine="energyplus", directory=None, **options):
+    def run(self, *, weather, engine="rc", directory=None, **options):
         """Simulate one year of this building with an engine.
 
         Parameters
@@ -1467,7 +1467,9 @@ class Building:
         weather : Weather or path-like
             Complete annual EPW.
         engine : str
-            ``"energyplus"`` (default), ``"rc"`` or another installed engine.
+            ``"rc"`` (default, needs epsm_rc installed), ``"energyplus"`` (needs
+            EnergyPlus 24.2) or another installed engine. RC runs with its
+            registered default settings unless ``settings=`` is given.
         directory : path-like, optional
             Where the engine writes its files.
         **options
@@ -1482,12 +1484,14 @@ class Building:
         ------
         ValueError
             The building is not ready for the engine; ``check(engine)`` says why.
+            Also raised when the engine is not installed, for example the
+            default ``"rc"`` without epsm_rc; the message names the choices.
         """
         from .engines import engine as create
 
         return create(engine, **options).run(self, weather=weather, directory=directory)
 
-    def readiness(self, purpose="energy", *, engine=None, weather=None, rc_context_shading=None,
+    def readiness(self, purpose="energy", *, engine=None, rc_context_shading=None,
                   rc_overhang_shading=None, rc_facade_detail_shading=None):
         """Check physical inputs and the caller's declared RC shading capabilities.
 

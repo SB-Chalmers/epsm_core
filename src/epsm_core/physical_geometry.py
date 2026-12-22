@@ -200,9 +200,15 @@ def physical_elements(geometry, facade, construction_set):
             if glazing_area:
                 add(prefix + ".window", Role.WINDOW, glazing_area, **metadata)
         if geometry.basement_depth_m:
+            exposed = geometry.basement_wall_above_grade_m
             add(f"{face.facade_id}.basement_wall", Role.BASEMENT_WALL,
-                face.length_m * geometry.basement_depth_m,
+                face.length_m * (geometry.basement_depth_m - exposed),
                 part_id=face.part_id, facade_id=face.facade_id, elevation_m=-geometry.basement_depth_m)
+            if exposed:
+                # The part above grade faces outdoor air; it keeps the basement wall construction.
+                add(f"{face.facade_id}.basement_wall_above_grade", Role.BASEMENT_WALL,
+                    face.length_m * exposed, part_id=face.part_id, facade_id=face.facade_id,
+                    elevation_m=-exposed, boundary="Outdoors")
     return tuple(rows)
 
 
@@ -259,6 +265,9 @@ def _resolved_exterior_elements(geometry, facade, add):
         if kind == "main":
             metadata["storey"] = storey
             identifier = f"{fid}.storey.{storey}.{suffix[boundary]}"
+        elif kind == "basement" and boundary == "Outdoors":
+            metadata["elevation_m"] = -geometry.basement_wall_above_grade_m
+            identifier = f"{fid}.basement_wall_above_grade"
         elif kind == "basement":
             metadata["elevation_m"] = -geometry.basement_depth_m
             identifier = f"{fid}.basement_{suffix[boundary]}"

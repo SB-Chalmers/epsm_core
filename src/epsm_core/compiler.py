@@ -93,13 +93,15 @@ _MAX_SHADOW_OVERLAP_FIGURES = 1_000_000
 _SHADOW_OVERLAP_VERTEX_HINT_COUNT = 16
 
 
-def _shadow_overlap_vertex_capacity_hint(surfaces):
+def _shadow_overlap_vertex_capacity_hint(surfaces, grade_m=0.0):
     """Create a solar-inert polygon that enlarges EnergyPlus's vertex workspace.
 
     Parameters
     ----------
     surfaces : iterable of Surface
         Resolved target thermal surfaces in the local metric frame.
+    grade_m : float, default 0.0
+        Ground level in the local frame: ``-basement_wall_above_grade_m``.
 
     Returns
     -------
@@ -141,8 +143,8 @@ def _shadow_overlap_vertex_capacity_hint(surfaces):
 
     _, polygon, elevation = max(candidates, key=lambda item: item[0])
     outdoor_z = [v[2] for face in surfaces if face.boundary == "Outdoors" for v in face.vertices]
-    if outdoor_z and min(outdoor_z) >= 0:
-        elevation = max(0.0, elevation)
+    if outdoor_z and min(outdoor_z) >= grade_m:
+        elevation = max(grade_m, elevation)
     radius_line = maximum_inscribed_circle(polygon)
     center, boundary = tuple(radius_line.coords)
     clearance = math.dist(center, boundary)
@@ -163,6 +165,31 @@ def _shadow_overlap_vertex_capacity_hint(surfaces):
         )
         for i in range(_SHADOW_OVERLAP_VERTEX_HINT_COUNT)
     )
+
+
+def _raise_to_grade(model, offset_m):
+    """Raise every coordinate so EnergyPlus's ground plane z = 0 is at grade.
+
+    Core's frame puts the ground-floor slab at z = 0. When basement walls stand
+    ``offset_m`` above grade, their outdoor faces lie below z = 0, and EnergyPlus
+    24.2 ``SurfaceGeometry::CalcSurfaceCentroid`` then treats them as being at
+    ground level (no wind) and warns. A uniform shift keeps every relative
+    position, so shading and heat transfer geometry are unchanged, and only the
+    height-dependent outdoor conditions see the true grade.
+    """
+    def shift(value):
+        if isinstance(value, dict):
+            for key, item in value.items():
+                if key.endswith("z_coordinate") or key.startswith("z_coordinate"):
+                    value[key] = round(item + offset_m, 10)
+                else:
+                    shift(item)
+        elif isinstance(value, list):
+            for item in value:
+                shift(item)
+
+    shift(model)
+    return offset_m
 
 
 def compiler_source_hash(directory=None):
@@ -1132,7 +1159,10 @@ class EnergyPlusCompiler:
                     dict(surface=face.name, surface_type=face.kind, area_m2=face.area)
                 )
         vertex_capacity_hint = (
-            _shadow_overlap_vertex_capacity_hint(graph.surfaces) if visible_context else None
+            _shadow_overlap_vertex_capacity_hint(
+                graph.surfaces, -spec.geometry.basement_wall_above_grade_m
+            )
+            if visible_context else None
         )
         if vertex_capacity_hint is not None:
             # EnergyPlus sizes its private per-overlap vertex arrays from the
@@ -1259,6 +1289,8 @@ class EnergyPlusCompiler:
             )
         area = sum(z["floor_area_m2"] for z in zone_report.values() if z["conditioned"])
         volume = sum(z["volume_m3"] for z in zone_report.values() if z["conditioned"])
+        if g.basement_wall_above_grade_m:
+            _raise_to_grade(model, g.basement_wall_above_grade_m)
         report = dict(
             footprint_cleanup=prepared_footprints(g)[1],
             origin_m=origin,
@@ -1373,6 +1405,8 @@ class EnergyPlusCompiler:
             for item in foundation_report["assignments"]:
                 report["surfaces"][item["floor"]]["area_m2"] = item["floor_area_m2"]
         report["model_size"] = model_size(model)
+        if g.basement_wall_above_grade_m:
+            report["energyplus_vertical_offset_m"] = g.basement_wall_above_grade_m
         return model, CompilationReport(
             run_id=hashlib.sha256(
                 json.dumps(

@@ -118,7 +118,7 @@ class EnergyPlusEngine:
         Readiness
             Missing inputs and unsupported features; true when ready.
         """
-        return _as_building(building).readiness(engine=self.name, weather=weather)
+        return _as_building(building).readiness(engine=self.name)
 
     def run(self, building, *, weather, directory=None):
         """Simulate one year with EnergyPlus.
@@ -208,7 +208,9 @@ def engine(name, **options):
         return EnergyPlusEngine(**options)
     entry = _registered().get(key)
     if entry is None:
-        hint = " Install epsm_rc to use it." if key == "epsm_rc" else ""
+        hint = (" Install epsm_rc to use it (pip install epsm_rc), or pass "
+                "engine=\"energyplus\" for an installed EnergyPlus."
+                if key == "epsm_rc" else "")
         short = {stored: given for given, stored in _ALIASES.items()}
         choices = ", ".join(repr(short.get(n, n)) for n in available_engines())
         raise ValueError(f"No simulation engine named {name!r} is installed.{hint} "
