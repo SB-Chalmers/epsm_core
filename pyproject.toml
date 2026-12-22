@@ -5,7 +5,7 @@ build-backend = "setuptools.build_meta"
 [project]
 name = "epsm_core"
 # Keep in step with src/epsm_core/_version.py (a unit test checks).
-version = "0.11.0"
+version = "0.12.0"
 description = "Explicit building specifications and EnergyPlus epJSON simulation for UBEM"
 license = "MIT"
 readme = "README.md"
@@ -22,7 +22,7 @@ classifiers = [
     "Programming Language :: Python :: 3.13",
     "Topic :: Scientific/Engineering",
 ]
-dependencies = ["epsm_data>=0.7.0", "pydantic>=2.10,<3", "shapely>=2.1,<3", "numpy>=2,<3", "jsonschema>=4.23,<5", "smhi2epw>=1.4"]
+dependencies = ["epsm_data>=0.10.0", "pydantic>=2.10,<3", "shapely>=2.1,<3", "numpy>=2,<3", "jsonschema>=4.23,<5", "smhi2epw>=1.5.0"]
 
 [project.urls]
 Repository = "https://github.com/SB-Chalmers/epsm_core"
