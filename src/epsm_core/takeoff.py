@@ -162,7 +162,7 @@ def heating_capacity_drivers(building, design_outdoor_temperature_c):
         reference_area_m2=area, volume_m3=volume)
     natural_m3_s = airflow.natural_exchange_ach * volume / 3600
     ventilation = AIR_HEAT_CAPACITY_J_M3K * (mechanical_m3_s + infiltration_m3_s + natural_m3_s)
-    indoor = max(building.operation.heating_setpoint.hourly(2023))
+    indoor = max(building.operation.heating_setpoint.all_values)
     if design_outdoor_temperature_c >= indoor:
         raise ValueError("design_outdoor_temperature_c must be below the heating setpoint")
     load_kw = (transmission + ventilation) * (indoor - design_outdoor_temperature_c) / 1000

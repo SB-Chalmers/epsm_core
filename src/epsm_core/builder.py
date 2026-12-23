@@ -71,7 +71,7 @@ class BuildingBuilder:
         *,
         assumption_profile: str | None = None,
         assumptions: dict | None = None,
-        building_use: Literal["residential", "office", "school"] | None = None,
+        building_use: Literal["residential", "office", "school", "preschool"] | None = None,
         calendar_year: int | None = None,
         active_dates=None,
         calendar_source: str | None = None,
@@ -88,8 +88,8 @@ class BuildingBuilder:
             assumption_profile for a custom profile. Default:
             ``None``.
 
-        building_use : residential, office, school or None
-            Select the versioned Sveby operational profile. Office and school require
+        building_use : residential, office, school, preschool or None
+            Select the versioned Sveby operational profile. Office, school and preschool require
             calendar_year, active_dates and a nonempty calendar_source.
         calendar_year, active_dates, calendar_source
             Explicit local-standard-time calendar; no holiday list is inferred.
@@ -127,8 +127,8 @@ class BuildingBuilder:
             )
         """
 
-        if building_use not in {None, "residential", "office", "school"}:
-            raise ValueError("Unknown building_use; choose residential, office or school")
+        if building_use not in {None, "residential", "office", "school", "preschool"}:
+            raise ValueError("Unknown building_use; choose residential, office, school or preschool")
         if assumption_profile is not None and (not isinstance(assumption_profile, str) or not assumption_profile.strip()):
             raise ValueError("assumption_profile must be a nonempty name")
         if assumption_profile is None and assumptions is None:
@@ -146,7 +146,7 @@ class BuildingBuilder:
                     calendar = {"calendar_year": calendar_year}
             else:
                 if calendar_year is None or active_dates is None or calendar_source is None:
-                    raise ValueError("Office/school profiles require year, active_dates and calendar_source")
+                    raise ValueError("Office, school and preschool profiles require year, active_dates and calendar_source")
                 calendar = {"calendar_year": calendar_year, "active_dates": active_dates,
                             "calendar_source": calendar_source}
             definition = select_operating_profile(

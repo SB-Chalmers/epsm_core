@@ -285,3 +285,107 @@ def test_native_cold_attic_exchange_is_separate_from_leakage(building, energyplu
         for z in report.data["zones"].values()
         if not z["conditioned"]
     )
+
+
+def school_operation(kind, zone_role=None, system_dates=None, **options):
+    """Hourly use and airflow of a school or preschool on a synthetic calendar."""
+    from inspect import signature
+
+    from epsm_data.profiles import select_operating_profile
+
+    from epsm_core.profile_resolution import resolve_operating_profile
+
+    if "night_setpoint_c" not in signature(select_operating_profile).parameters:
+        pytest.skip("needs epsm_data with the preschool profile")
+
+    profile = select_operating_profile(kind, **options)
+    days = active_days(2024, profile.values["reference_active_days"])
+    calendar = {"calendar_year": 2024, "active_dates": days, "calendar_source": "synthetic"}
+    if system_dates is not None:
+        calendar["system_dates"] = system_dates
+    resolved = resolve_operating_profile(
+        profile,
+        calendar=calendar,
+        **({} if zone_role is None else {"zone_role": zone_role}),
+    )
+    return resolved.operation, resolved.assumptions["airflow"], days
+
+
+@pytest.mark.parametrize(
+    "role,flow,flow_hours,electricity,activity,setpoint",
+    [
+        (None, 2.5, 12, 14.1, 70, 22),
+        ("kitchen", 4.0, 6 + 6 * 2.0 / 4.0, 23.5, 80, 22),
+        ("service", 0.35, 12, 0, 70, 18),
+    ],
+)
+def test_preschool_rooms_follow_table_2_1(role, flow, flow_hours, electricity, activity, setpoint):
+    use, airflow, days = school_operation("preschool", role)
+    assert len(days) == 235
+    assert airflow["mechanical_vent_l_s_m2"] == flow
+    assert sum(airflow["mechanical_vent_fraction"]["annual_values"]) == pytest.approx(235 * flow_hours)
+    assert (
+        sum(use.lighting_fraction.hourly(2024)) * use.lighting_gain_w_m2
+        + sum(use.equipment_fraction.hourly(2024)) * use.equipment_gain_w_m2
+    ) / 1000 == pytest.approx(electricity)
+    assert use.occupant_activity_w == activity
+    assert set(use.heating_setpoint.all_values) == {setpoint}
+
+
+@pytest.mark.parametrize("kind,first,last", [("school", 5, 17), ("preschool", 5, 18)])
+@pytest.mark.parametrize("night,closed", [(17, None), (None, 16), (17, 16), (16, 17)])
+def test_setpoint_is_lower_at_night_and_on_closed_days(kind, first, last, night, closed):
+    normal, normal_air, _ = school_operation(kind)
+    use, airflow, days = school_operation(kind, night_setpoint_c=night, closed_setpoint_c=closed)
+    hourly = use.heating_setpoint.hourly(2024)
+    active = set(days)
+    for index in range(366):
+        day = date(2024, 1, 1) + timedelta(days=index)
+        expected = [
+            min(
+                22 if first <= h < last else (night or 22),
+                22 if day in active else (closed or 22),
+            )
+            for h in range(24)
+        ]
+        assert list(hourly[24 * index : 24 * index + 24]) == expected
+    assert airflow == normal_air
+    assert use.updated(heating_setpoint=normal.heating_setpoint) == normal
+
+
+def test_heating_and_ventilation_can_follow_a_weekday_timer():
+    weekdays = [date(2024, 1, 1) + timedelta(days=n) for n in range(366)]
+    weekdays = [day for day in weekdays if day.weekday() < 5]
+    normal, _, _ = school_operation("school", closed_setpoint_c=18)
+    use, airflow, _ = school_operation("school", closed_setpoint_c=18, system_dates=weekdays)
+    assert sum(airflow["mechanical_vent_fraction"]["annual_values"]) == 10 * len(weekdays)
+    assert sum(value == 22 for value in use.heating_setpoint.annual_values) == 24 * len(weekdays)
+    assert use.updated(heating_setpoint=normal.heating_setpoint) == normal
+
+
+@pytest.mark.parametrize("kind", ["school", "preschool"])
+def test_day_shapes_keep_the_yearly_totals(kind):
+    normal, _, _ = school_operation(kind)
+    use, _, days = school_operation(kind, standard="measured")
+
+    def yearly(operation, peak, fraction):
+        return getattr(operation, peak) * sum(getattr(operation, fraction).hourly(2024))
+
+    for peak, fraction in (("occupant_density_per_m2", "occupancy_fraction"),
+                           ("lighting_gain_w_m2", "lighting_fraction"),
+                           ("equipment_gain_w_m2", "equipment_fraction")):
+        assert yearly(use, peak, fraction) == pytest.approx(yearly(normal, peak, fraction))
+    sunday = slice(6 * 24, 7 * 24)
+    assert set(use.occupancy_fraction.hourly(2024)[sunday]) == {0}
+    assert set(use.lighting_fraction.hourly(2024)[sunday]) == {0.2}
+    assert set(use.equipment_fraction.hourly(2024)[sunday]) == {0.37}
+
+
+def test_closed_setpoint_never_raises_a_cooler_room():
+    use, _, _ = school_operation("school", "service", night_setpoint_c=20, closed_setpoint_c=20)
+    assert set(use.heating_setpoint.all_values) == {18}
+
+
+def test_room_types_belong_to_their_own_building_use():
+    with pytest.raises(ValueError, match="school role"):
+        school_operation("preschool", "classrooms")
