@@ -506,8 +506,8 @@ def _ridge_offset(projections, mid):
     Returns
     -------
     float
-        ``mid`` unchanged when every corner lies on it or at least MIN_EDGE_M
-        away. Otherwise the nearest position that meets this: through a nearby
+        ``mid`` unchanged when every corner lies on it (within 1e-9 m) or at
+        least MIN_EDGE_M away. Otherwise the nearest position that meets this: through a nearby
         corner, or moved off the near corners in steps of MIN_EDGE_M.
 
     Notes
@@ -524,12 +524,14 @@ def _ridge_offset(projections, mid):
     """
 
     def clear(position):
+        # A corner within rounding of the line is on it: the split cuts there.
         gaps = np.abs(projections - position)
-        return bool(np.all((gaps == 0) | (gaps >= MIN_EDGE_M)))
+        return bool(np.all((gaps <= 1e-9) | (gaps >= MIN_EDGE_M)))
 
     if clear(mid):
         return mid
-    near = projections[np.abs(projections - mid) < MIN_EDGE_M]
+    gaps = np.abs(projections - mid)
+    near = projections[(gaps > 1e-9) & (gaps < MIN_EDGE_M)]
     steps = [p - mid for p in near] + [
         sign * k * MIN_EDGE_M for k in range(1, 11) for sign in (-1, 1)
     ]
