@@ -292,8 +292,20 @@ fully authored physical Building. Resolution requires energy readiness, so it do
 not fill missing operation, construction, foundation, thermal-bridge or area inputs.
 The input may be an already-loaded `Weather` or `ClimateSpec`; resolving it does not
 initialize EnergyPlus or read another weather file. This exported view has its own
-schema, `epsm.resolved_building/1`; it does not change the `epsm.building/8`
+schema, `epsm.resolved_building/2`; it does not change the `epsm.building/8`
 snapshot format.
+
+Schema 2 stores each distinct use specification, with its hourly schedules, once
+under `uses`, keyed by a content ID: `use-` and the first 16 hex digits of the
+SHA-256 of the use's canonical JSON. Each zone's `operation` and the building's
+`operations.use` and `operations.common_use` hold that ID. The `zones` and
+`operations` properties put the use back in place and add `operation_id`,
+`use_id` and `common_use_id`, so code written for schema 1 reads the same values;
+`data` and `to_dict()` give the stored form. `ResolvedBuildingInput.from_dict`
+still reads schema 1, and it rejects a schema-2 use whose ID does not match its
+content. Snapshot IDs, `source_spec_hash` and every other recorded identity are
+unchanged; only the resolved JSON text differs (about a third of its schema-1
+size for a 4-storey building).
 
 ```python
 resolved = building.resolve(weather)

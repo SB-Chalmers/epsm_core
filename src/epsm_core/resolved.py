@@ -13,6 +13,7 @@ scene from the shared pipeline. No engine is initialized.
 """
 from __future__ import annotations
 
+import hashlib
 import json
 from collections import defaultdict
 from dataclasses import dataclass
@@ -43,6 +44,10 @@ def _canonical_json(value):
     return json.dumps(value, sort_keys=True, separators=(",", ":"), allow_nan=False)
 
 
+SCHEMA = "epsm.resolved_building/2"
+_SCHEMAS = ("epsm.resolved_building/1", SCHEMA)
+
+
 @dataclass(frozen=True)
 class ResolvedBuildingInput:
     """Immutable JSON-backed view of resolved Core inputs.
@@ -51,6 +56,15 @@ class ResolvedBuildingInput:
     tuples. ``to_dict()`` creates a detached writable export. Surface names are
     scoped to the source and recorded panelization setting; physical owner IDs
     and logical-window IDs remain distinct from thermal face/pane names.
+
+    Schema ``epsm.resolved_building/2`` stores each distinct use specification,
+    with its hourly schedules, once under ``uses``, keyed by a content ID
+    (``use-`` and the first 16 hex digits of the SHA-256 of its canonical JSON).
+    Zones and ``operations`` refer to it by that ID. The ``zones`` and
+    ``operations`` properties put the use back in place (``operation``, ``use``
+    and ``common_use``) and add the ID (``operation_id``, ``use_id`` and
+    ``common_use_id``), so readers of schema 1 keep working; ``data`` and
+    ``to_dict()`` give the stored form. Schema 1 inputs are still read.
     """
 
     _json: str
@@ -58,23 +72,31 @@ class ResolvedBuildingInput:
     @classmethod
     def from_dict(cls, data: dict) -> ResolvedBuildingInput:
         """Capture a detached portable view with an explicit format version."""
-        if data.get("schema") != "epsm.resolved_building/1":
+        if data.get("schema") not in _SCHEMAS:
             raise ValueError("Unsupported resolved Building input schema")
+        if data["schema"] == SCHEMA:
+            uses = data.get("uses")
+            if not isinstance(uses, Mapping):
+                raise ValueError("Resolved Building input schema 2 needs a uses table")
+            for identity, use in uses.items():
+                if identity != _use_id(_canonical_json(use)):
+                    raise ValueError(f"Resolved use {identity} disagrees with its content")
+            refs = [zone.get("operation") for zone in data["zones"].values()]
+            refs += [data["operations"].get("use"), data["operations"].get("common_use")]
+            if any(ref is not None and ref not in uses for ref in refs):
+                raise ValueError("Resolved Building input refers to an unknown use")
         return cls(_canonical_json(data))
 
     @classmethod
     def _from_shared(cls, shared, data):
-        """``from_dict`` where each ``shared`` token string stands for its value.
+        """``from_dict`` where each ``shared`` token string stands for its JSON text.
 
         Gives exactly the text ``from_dict`` would: canonical JSON of a value
-        does not depend on where it sits, so each repeated value is encoded once.
+        does not depend on where it sits, so each value is encoded once.
         """
-        result = cls.from_dict(data)
-        if not shared:
-            return result
-        text = result._json
+        text = _canonical_json(data)
         for token, value in shared.items():
-            text = text.replace(_canonical_json(token), _canonical_json(value))
+            text = text.replace(_canonical_json(token), value)
         return cls(text)
 
     @cached_property
@@ -82,9 +104,12 @@ class ResolvedBuildingInput:
         return _freeze(json.loads(self._json))
 
     def __getstate__(self):
-        # Only the portable JSON is serialized; the immutable parsed view can
-        # be rebuilt lazily and contains MappingProxyType objects.
+        # Only the portable JSON is serialized; the immutable parsed views can
+        # be rebuilt lazily and contain MappingProxyType objects.
         return {"_json": self._json}
+
+    def __setstate__(self, state):
+        object.__setattr__(self, "_json", state["_json"])
 
     def to_dict(self) -> dict:
         """Return a new nested writable tree without modifying this view."""
@@ -123,16 +148,40 @@ class ResolvedBuildingInput:
         return self.data["openings"]
 
     @property
+    def uses(self):
+        """Distinct use specifications by content ID; empty for schema 1."""
+        return self.data.get("uses", MappingProxyType({}))
+
+    @cached_property
     def zones(self):
-        return self.data["zones"]
+        """Zones, each with its use in place as ``operation`` and its ``operation_id``."""
+        zones = self.data["zones"]
+        if self.data["schema"] != SCHEMA:
+            return zones
+        uses = self.uses
+        return MappingProxyType({
+            name: MappingProxyType({**zone, "operation_id": zone["operation"],
+                                    "operation": uses.get(zone["operation"])})
+            for name, zone in zones.items()
+        })
 
     @property
     def internal_mass(self):
         return self.data["internal_mass"]
 
-    @property
+    @cached_property
     def operations(self):
-        return self.data["operations"]
+        """Building-level operation inputs, with ``use`` and ``common_use`` in place."""
+        operations = self.data["operations"]
+        if self.data["schema"] != SCHEMA:
+            return operations
+        uses = self.uses
+        return MappingProxyType({
+            **operations,
+            "use_id": operations["use"], "use": uses[operations["use"]],
+            "common_use_id": operations["common_use"],
+            "common_use": uses.get(operations["common_use"]),
+        })
 
     @property
     def boundaries(self):
@@ -152,6 +201,11 @@ class ResolvedBuildingInput:
 
     def __repr__(self):
         return f"ResolvedBuildingInput(characters={len(self._json)})"
+
+
+def _use_id(text):
+    """Content ID of a use specification's canonical JSON."""
+    return "use-" + hashlib.sha256(text.encode()).hexdigest()[:16]
 
 
 def _resolve(spec: BuildingSpec, *, geometry_cache=None) -> ResolvedBuildingInput:
@@ -211,15 +265,22 @@ def _resolved_input(spec, resolved, *, snapshot=None, physical=None, owners=None
                               "physical_element_id": owner.identifier if owner is not None else None,
                               "physical_component_ids": owner.component_ids if owner is not None else ()})
     _, operations, _ = resolve_zone_operations(spec, graph.zones)
-    # Hourly use schedules are large and the same object usually serves every
-    # zone: dump and encode each one once, then place its JSON text (_shared).
+    # Hourly use schedules are large and one use usually serves every zone:
+    # store each distinct use once, under an ID from its content. Equal uses are
+    # often different objects, so compare before encoding (a C tuple compare).
+    seen = []  # (use, id)
     shared = {}
 
     def use_json(use):
-        token = f"\x00shared:{id(use)}"
-        if token not in shared:
-            shared[token] = use.model_dump(mode="json")
-        return token
+        for other, identity in seen:
+            if other is use or other == use:
+                break
+        else:
+            text = _canonical_json(use.model_dump(mode="json"))
+            identity = _use_id(text)
+            shared[f"\x00use:{identity}"] = text
+        seen.append((use, identity))
+        return identity
 
     zones = {}
     for name, zone in graph.zones.items():
@@ -240,8 +301,15 @@ def _resolved_input(spec, resolved, *, snapshot=None, physical=None, owners=None
                                        if not zone["conditioned"] and exchange.zone_kind == zone.get("physical_zone_kind")],
         }
     source_hash = spec.physical_hash()
+    # The operations block below adds the building-level uses before ``uses``
+    # is filled in from ``shared``.
+    operations_block = {
+        "use": use_json(spec.use), "airflow": spec.airflow.model_dump(mode="json"),
+        "common_use": use_json(spec.common_use) if spec.common_use is not None else None,
+    }
     return ResolvedBuildingInput._from_shared(shared, {
-        "schema": "epsm.resolved_building/1", "panelize": True,
+        "schema": SCHEMA, "panelize": True,
+        "uses": {token.removeprefix("\x00use:"): token for token in shared},
         "source_id": snapshot.sha256 if snapshot is not None else source_hash,
         "source_kind": "building_snapshot" if snapshot is not None else "building_spec",
         "source_snapshot_id": snapshot.sha256 if snapshot is not None else None,
@@ -265,8 +333,7 @@ def _resolved_input(spec, resolved, *, snapshot=None, physical=None, owners=None
                        **({"thermal_bridge_delta_u_w_m2k": spec.envelope.thermal_bridge_delta_u_w_m2k}
                           if spec.envelope.thermal_bridge_delta_u_w_m2k is not None else {})},
         "operations": {
-            "use": use_json(spec.use), "airflow": spec.airflow.model_dump(mode="json"),
-            "common_use": use_json(spec.common_use) if spec.common_use is not None else None,
+            **operations_block,
             "common_airflow": spec.common_airflow.model_dump(mode="json") if spec.common_airflow is not None else None,
             "zone_uses": [assignment.model_dump(mode="json") for assignment in spec.zone_uses],
             "unconditioned_exchange": [exchange.model_dump(mode="json") for exchange in spec.unconditioned_exchange],

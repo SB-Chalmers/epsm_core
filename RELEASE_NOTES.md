@@ -1,3 +1,8 @@
+# Unreleased (after the year-end release)
+
+- Resolved inputs use schema `epsm.resolved_building/2`, which stores each distinct use, with its hourly schedules, once under `uses` and refers to it by a content ID. `ResolvedBuildingInput.zones` and `.operations` still give each use in place (plus `operation_id`, `use_id` and `common_use_id`), and schema 1 is still read. Snapshot IDs and spec hashes do not change; the resolved JSON is about a third of its former size. Together with the two earlier steps, `resolve_snapshot_inputs` and reading its zones and surfaces take 49 ms instead of 97 ms on a 4-storey stand-in (#207). Schedule range checks also look each schedule up once.
+- A basement can stand partly above grade: `GeometrySpec.basement_wall_above_grade_m` splits each basement wall at grade into a part against the ground and a part to outdoor air (`<facade>.basement_wall_above_grade`). EnergyPlus models are raised so their ground plane is at grade. The default `0` keeps existing geometry and hashes. epsm_rc runs these buildings too, so the RC readiness exception `rc-basement-outdoor-faces` is gone (#221, epsm_rc#150).
+
 # Unreleased
 
 - Hip roofs build on real footprints whose edges are nearly parallel or nearly in line: skeleton nodes closer than the minimum edge length are joined, keeping footprint corners. They failed on 44 of the 276 real-footprint fixtures. Gable roofs no longer fail when a footprint corner lies within 1 cm of the ridge line. Roof heights are unchanged. L-, T- and U-shaped footprints still get one gable, not one per wing (#245) (#243, #244).
