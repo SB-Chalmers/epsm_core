@@ -23,8 +23,9 @@ Examples
 
 from __future__ import annotations
 
-import json
 from pathlib import Path
+
+from .io import write_json
 
 __all__ = ["BUILDING_SCHEMAS", "SIMULATION_RESULT_SCHEMA", "building_schema",
            "simulation_result_schema", "validate", "write_schemas"]
@@ -274,6 +275,6 @@ def write_schemas(directory):
     written = []
     for name, schema in files.items():
         path = directory / name
-        path.write_text(json.dumps(schema, indent=2, sort_keys=True) + "\n")
+        write_json(path, schema, sort_keys=True, final_newline=True)
         written.append(path)
     return written

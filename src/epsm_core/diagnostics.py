@@ -42,6 +42,8 @@ import re
 from dataclasses import asdict, dataclass
 from pathlib import Path
 
+from .io import read_text
+
 
 @dataclass(frozen=True)
 class WarningRule:
@@ -272,7 +274,7 @@ def error_diagnostics(path, *, engine_version="24.2", rules=(), conditions=()):
 
     # 1. Parse an EnergyPlus error log and evaluate strict warning acceptance.
     path = Path(path)
-    text = path.read_text(errors="replace") if path.exists() else ""
+    text = read_text(path, errors="replace", missing="")
     messages = []
     current = None
     phase = "initialization"
