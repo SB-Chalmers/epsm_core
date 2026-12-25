@@ -1,5 +1,6 @@
 # Unreleased
 
+- Hip roofs build on real footprints whose edges are nearly parallel or nearly in line: skeleton nodes closer than the minimum edge length are joined, keeping footprint corners. They failed on 44 of the 276 real-footprint fixtures. Gable roofs no longer fail when a footprint corner lies within 1 cm of the ridge line. Roof heights are unchanged. L-, T- and U-shaped footprints still get one gable, not one per wing (#245) (#243, #244).
 - Core resolves Sveby's preschool use (table 2.1): `departments`, `kitchen` and `service` rooms, 235 days in use, and ventilation 06-18. `BuildingBuilder(building_use="preschool")` selects it. Office and school results do not change (#239).
 - A school or preschool profile can carry `night_setpoint_c` and `closed_setpoint_c`, lower heating setpoints at night and on closed days. RC and EnergyPlus use the same schedule (#240).
 - `day_shapes` in a school profile gives people, lighting and equipment an hourly shape that keeps Sveby's yearly totals. `system_dates` in the calendar lets heating and ventilation follow other days than people, such as a weekday timer (#241).
