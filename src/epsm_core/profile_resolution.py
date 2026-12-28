@@ -70,7 +70,7 @@ class ResolvedOperatingProfile:
 def _calendar_values(calendar, *, project):
     if not isinstance(calendar, Mapping):
         raise ValueError("calendar must be a mapping of explicit Gregorian project inputs")
-    allowed = {"calendar_year", "active_dates", "calendar_source", "normal_use"} if project else {"calendar_year"}
+    allowed = {"calendar_year", "active_dates", "calendar_source", "normal_use", "system_dates"} if project else {"calendar_year"}
     if set(calendar) - allowed or "calendar_year" not in calendar:
         raise ValueError("calendar must supply calendar_year and only supported calendar fields")
     year = calendar["calendar_year"]
@@ -108,7 +108,7 @@ def _validated_options(options, *, residential, data):
     for key, kind in (("standby_fraction", Fraction), ("occupant_density_per_m2", Nonnegative)):
         if key in options and options[key] is not None:
             TypeAdapter(kind).validate_python(options[key])
-    if "zone_role" in options and (data["building_use"] != "school"
+    if "zone_role" in options and (data["building_use"] not in {"school", "preschool"}
                                     or options["zone_role"] not in data["operation_inputs"]["zone_roles"]):
         raise ValueError("zone_role must identify a supported school role")
     return options
@@ -125,9 +125,10 @@ def resolve_operating_profile(profile, *, calendar=None, previous=None, **option
         use/common_use/airflow/facade inputs; incomplete sections remain visible.
     calendar : mapping, optional
         Residential profiles accept ``calendar_year`` for exact monthly timing.
-        Office/school require Gregorian ``calendar_year``, distinct ``active_dates``
+        Office, school and preschool require Gregorian ``calendar_year``, distinct ``active_dates``
         and nonempty ``calendar_source``; ``normal_use`` defaults to True.
-        None leaves office/school operation unresolved. Supplied invalid calendars
+        Schools also take ``system_dates``, when heating and ventilation follow other days.
+        None leaves their operation unresolved. Supplied invalid calendars
         raise ValueError. No holiday list is generated.
     previous : UseSpec, optional
         Explicit basis for a partial BEN/custom use overlay. Omitted previous use
@@ -178,7 +179,7 @@ def resolve_operating_profile(profile, *, calendar=None, previous=None, **option
         _validated_options(options, residential=True, data=data)
         values = {} if calendar is None else _calendar_values(calendar, project=False)
         assumptions = SvebyResidentialSpec(data).building_assumptions(**values, **options)
-    elif data.get("building_use") in {"office", "school"}:
+    elif data.get("building_use") in {"office", "school", "preschool"}:
         _validated_options(options, residential=False, data=data)
         if calendar is None:
             assumptions = {}
