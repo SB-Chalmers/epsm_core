@@ -11,6 +11,7 @@ are also recorded in the script headers/docstrings and packaged source resources
 | Residential | Sveby Brukarindata bostader 2.0, bundled resource | Supplying `calendar_year` to `use_spec` or `BuildingBuilder` uses monthly household heat and DHW timing, with annual totals conserved. Omitting it preserves the legacy daily profile. |
 | Office | [Brukarindata kontor 1.0, 2012](https://www.sveby.org/wp-content/uploads/2012/10/Sveby_Brukarindata_kontor_version_1.0.pdf) | Revised chapter 5: 1.3 L/s/m² Atemp, active weekdays 07–19. Table 2.2 still states 1.5; the discrepancy is explicit. Table 10.1: 225 days, 9 h/day, 70% presence, 20 m²/person, 108 W/person. |
 | Primary/secondary school | [Brukarindata undervisningsbyggnader 1.0, 2016](https://www.sveby.org/wp-content/uploads/2016/05/Sveby-Brukarindata-undervisning-1.0-160525.pdf) | Table 2.2 room functions; 220 operating days. Classrooms and associated areas: 22 °C, 3 L/s/m², 5+5 W/m² for 10 h/day, .067 people/m² for 6 h/day at 80 W/person. |
+| Preschool | Brukarindata undervisningsbyggnader 1.0, 2016, same document | Table 2.1 room functions; 235 operating days. Departments and other areas: 22 °C, 2.5 L/s/m² for 12 h/day, 4+2 W/m² for 10 h/day, .067 people/m² for 6 h/day at 70 W/person. |
 
 Office 2.0 was a consultation draft when reviewed; it is not used. Office 50
 kWh/m²/year business electrical input is represented by one equivalent equipment
@@ -19,14 +20,22 @@ equipment fraction .2 is an EPSM scenario, not a source-prescribed fraction.
 School service/storage has 18 °C, .35 L/s/m² and zero people/equipment/lighting.
 Kitchen/dining and sport/showers have base/boost ventilation 2/4 L/s/m², five
 hours each. School 07–17 operation and 09–15 occupancy are documented clock
-placement assumptions. Heating remains enabled over closures; cooling is disabled
+placement assumptions, as are preschool ventilation 06–18, lighting and equipment
+07–17 and occupancy 09–15. Heating remains enabled over closures, at a lower
+setpoint when Data's profile holds `night_setpoint_c` (every night until 05:00) or
+`closed_setpoint_c` (weekends and other closed days). `system_dates` in the calendar
+lets heating and ventilation follow other days than people, for example every weekday
+on a timer. A calendar with the building's own number of days needs
+`normal_use=False`. When the
+profile holds `day_shapes`, people, lighting and equipment follow those hourly
+fractions and keep Sveby's yearly totals. RC and EnergyPlus read the same schedule; cooling is disabled
 unless explicitly enabled with a suitable building-specific setpoint.
 
 No national holidays or school vacations are generated. Provide actual dates and
 their source; `normal_use=True` checks source day counts and weekdays. Raw actual
 operation can use `normal_use=False`, and must match the target's normalization.
 The non-residential builder defaults use the normal-use profiles. Use an explicit
-custom assumption profile for actual-use calendars. Preschool/university, dynamic
+custom assumption profile for actual-use calendars. University, dynamic
 blinds, full HVAC, fan heat and Sveby's postprocessing airing adjustment remain
 separate. In particular, school airing 4 kWh/m² is never converted into leakage.
 

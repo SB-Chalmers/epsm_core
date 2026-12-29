@@ -48,7 +48,12 @@ from shapely.geometry import LineString, Polygon
 from shapely.ops import split
 
 from .geometry import facade_edges
-from .surface_checks import MIN_GENERATED_EDGE_M, properties
+from .surface_checks import (
+    ENGINE_ENCLOSURE_TOLERANCE_M,
+    MIN_EDGE_M,
+    MIN_GENERATED_EDGE_M,
+    properties,
+)
 
 
 def _unsplit_convex_attic_wall(candidates, base):
@@ -358,6 +363,184 @@ def dominant_direction(polygon):
     return math.degrees(math.atan2(b[1] - a[1], b[0] - a[0])) % 180
 
 
+def _hip_faces(sk, base, slope):
+    """Turn straight-skeleton faces into planar hip-roof faces.
+
+    Parameters
+    ----------
+    sk : object
+        Backend skeleton from :func:`skeleton`.
+    base : float
+        Eave elevation in metres in the current scene datum.
+    slope : float
+        Rise per metre of horizontal distance from the eave.
+
+    Returns
+    -------
+    list
+        Open rings of world (x, y, z) coordinates in metres, one per skeleton face.
+
+    Notes
+    -----
+    Real footprints often have nearly parallel or nearly aligned edges, so the
+    skeleton places two events a fraction of a millimetre apart, closer than the
+    engine edge limit (MIN_EDGE_M) or within EnergyPlus's per-axis vertex
+    tolerance (ENGINE_ENCLOSURE_TOLERANCE_M). Such nodes are joined into one,
+    keeping a footprint corner where one takes part. Every face takes a
+    joined node's height from the one kept node, so neighbouring faces still meet
+    and the attic stays closed. A face around joined nodes can be out of plane by
+    a few millimetres; :func:`roof_faces` splits it into triangles, which
+    are planar. Roofs without such nodes are unchanged.
+
+    Examples
+    --------
+    Within :func:`roof_faces`::
+
+        faces = _hip_faces(skeleton(polygon), 6.0, math.tan(math.radians(30)))
+    """
+
+    # 1. Join nodes closer than the engine edge limit.
+    rings = []
+    for indices in sk.get_faces():
+        # The backend supplies closed index rings. Our physical face
+        # representation is open; interpret that contract at generation.
+        if indices and indices[0] == indices[-1]:
+            indices = indices[:-1]
+        rings.append(list(indices))
+    xy = {i: np.array([n.position.x, n.position.y]) for i, n in enumerate(sk.nodes)}
+    parent = {i: i for i in xy}
+
+    def find(i):
+        while parent[i] != i:
+            parent[i] = parent[parent[i]]
+            i = parent[i]
+        return i
+
+    # EnergyPlus merges vertices within 1 cm on every axis anywhere in a zone,
+    # so join every such pair, not only the ends of one short arc.
+    points = np.array([xy[i] for i in range(len(xy))])
+    limit = max(MIN_EDGE_M, ENGINE_ENCLOSURE_TOLERANCE_M)
+    for a in range(len(points)):
+        offsets = points[a + 1 :] - points[a]
+        near = np.flatnonzero(
+            (np.linalg.norm(offsets, axis=1) < limit)
+            | (np.abs(offsets) < ENGINE_ENCLOSURE_TOLERANCE_M).all(axis=1)
+        )
+        for b in near + a + 1:
+            ra, rb = find(a), find(int(b))
+            if ra != rb:
+                # Keep a footprint corner (time 0) as the joined node.
+                if sk.nodes[rb].time < sk.nodes[ra].time:
+                    ra, rb = rb, ra
+                parent[rb] = ra
+    joined = {i for i in xy if find(i) != i}
+    joined |= {find(i) for i in joined}
+
+    # 2. Build each face from joined nodes.
+    faces = []
+    for ring in rings:
+        nodes = []
+        for i in map(find, ring):
+            if not nodes or nodes[-1] != i:
+                nodes.append(i)
+        while len(nodes) > 1 and nodes[0] == nodes[-1]:
+            nodes.pop()
+        if len(nodes) < 3:
+            continue
+        faces.append([[*xy[i], base + sk.nodes[i].time * slope] for i in nodes])
+    return faces
+
+
+def _face_normal(v, triangulated_hip):
+    """Check a roof face and return its unit normal.
+
+    Parameters
+    ----------
+    v : list
+        Open ring of (x, y, z) coordinates in metres.
+    triangulated_hip : bool
+        True for a hip face, whose triangles are emitted instead of the face.
+
+    Returns
+    -------
+    numpy.ndarray
+        Unit normal from the shared surface check, or for a hip face that is out of
+        plane by less than MIN_EDGE_M, the area-weighted (Newell) normal.
+
+    Raises
+    ------
+    ValueError
+        Rejected conditions: those of :func:`epsm_core.surface_checks.properties`,
+        except a hip face out of plane by less than MIN_EDGE_M.
+
+    Examples
+    --------
+    Within :func:`roof_faces`::
+
+        _face_normal([[0, 0, 0], [1, 0, 0], [0, 1, 0]], False)
+    """
+
+    try:
+        return properties(np.array(v))[1]
+    except ValueError as exc:
+        if not triangulated_hip or str(exc) != "Nonplanar surface":
+            raise
+    v = np.array(v)
+    normal = np.cross(v - v[0], np.roll(v, -1, axis=0) - v[0]).sum(axis=0)
+    normal /= np.linalg.norm(normal)
+    if np.max(np.abs((v - v[0]) @ normal)) > MIN_EDGE_M:
+        raise ValueError("Nonplanar surface")
+    return normal
+
+
+def _ridge_offset(projections, mid):
+    """Place a gable's splitting ridge where it cuts no too-short edge.
+
+    Parameters
+    ----------
+    projections : numpy.ndarray
+        Footprint corners projected across the ridge, in metres.
+    mid : float
+        Ridge position halfway between the eaves, in metres.
+
+    Returns
+    -------
+    float
+        ``mid`` unchanged when every corner lies on it (within 1e-9 m) or at
+        least MIN_EDGE_M away. Otherwise the nearest position that meets this: through a nearby
+        corner, or moved off the near corners in steps of MIN_EDGE_M.
+
+    Notes
+    -----
+    A ridge that misses a corner by under the engine edge limit would cut a wall
+    edge shorter than EnergyPlus accepts. Roof heights still peak halfway between
+    the eaves, so a moved split line lowers the ridge by at most a few millimetres.
+
+    Examples
+    --------
+    Within :func:`roof_faces`::
+
+        _ridge_offset(np.array([-5.0, 0.004, 5.0]), 0.0)  # 0.004
+    """
+
+    def clear(position):
+        # A corner within rounding of the line is on it: the split cuts there.
+        gaps = np.abs(projections - position)
+        return bool(np.all((gaps <= 1e-9) | (gaps >= MIN_EDGE_M)))
+
+    if clear(mid):
+        return mid
+    gaps = np.abs(projections - mid)
+    near = projections[(gaps > 1e-9) & (gaps < MIN_EDGE_M)]
+    steps = [p - mid for p in near] + [
+        sign * k * MIN_EDGE_M for k in range(1, 11) for sign in (-1, 1)
+    ]
+    for step in sorted(steps, key=abs):
+        if clear(mid + step):
+            return mid + step
+    raise ValueError("Gable ridge cannot avoid footprint corners within 10 cm")
+
+
 def roof_faces(polygon, roof, base, orientation=0):
     """Construct upward-oriented pitched roof triangles preserving footprint coverage.
 
@@ -406,22 +589,7 @@ def roof_faces(polygon, roof, base, orientation=0):
     slope = math.tan(math.radians(roof.pitch))
     faces = []
     if roof.shape == "hip":
-        sk = skeleton(polygon)
-        for indices in sk.get_faces():
-            # The backend supplies closed index rings. Our physical face
-            # representation is open; interpret that contract at generation.
-            if indices and indices[0] == indices[-1]:
-                indices = indices[:-1]
-            v = [
-                [
-                    sk.nodes[i].position.x,
-                    sk.nodes[i].position.y,
-                    base + sk.nodes[i].time * slope,
-                ]
-                for i in indices
-            ]
-            if len(v) >= 3:
-                faces.append(v)
+        faces = _hip_faces(skeleton(polygon), base, slope)
     else:
         angle = (
             dominant_direction(polygon)
@@ -435,6 +603,8 @@ def roof_faces(polygon, roof, base, orientation=0):
         coords = np.array(polygon.exterior.coords)
         lo, hi = min(coords @ u), max(coords @ u)
         mid = (lo + hi) / 2
+        if roof.shape == "gable":
+            mid = _ridge_offset(coords @ u, mid)
 
         def z(x, y):
             """Evaluate roof-plane elevation from the active projected slope direction.
@@ -512,7 +682,7 @@ def roof_faces(polygon, roof, base, orientation=0):
                 "Pitched roof facet has zero attic clearance after generated-edge "
                 "handling; run epsm_core.preparation.prepare_geometry and review its acceptance"
             )
-        area, normal, _ = properties(np.array(v))
+        normal = _face_normal(v, roof.shape == "hip")
         if normal[2] < 0:
             v = v[::-1]
         if abs(normal[2]) < 1e-8:
@@ -522,7 +692,7 @@ def roof_faces(polygon, roof, base, orientation=0):
             raise ValueError("Invalid skeleton roof face")
         # Triangulation ensures EnergyPlus receives convex planar facets.
         origin = np.array(v[0])
-        n = properties(np.array(v))[1]
+        n = _face_normal(v, roof.shape == "hip")
         node_heights = {(x, y): z for x, y, z in v}
         for t in constrained_delaunay_triangles(q).geoms:
             if t.area <= 1e-10:

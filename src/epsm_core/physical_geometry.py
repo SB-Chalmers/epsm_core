@@ -45,7 +45,14 @@ def geometry_limitations(geometry):
         original.symmetric_difference(prepared.polygon).area > 1e-10
         for original, prepared in zip(expected, geometry.footprints)
     ):
-        issues.append("authoring inventory requires reviewed footprint cleanup before assignment")
+        tolerance = geometry.footprint_cleanup.tolerance_m
+        issues.append(
+            f"the footprint has points nearly in line or very close together (within {tolerance:g} m), "
+            "which the model would remove, so wall areas would not match the outline. Simplify the "
+            f"outline first, for example with Shapely's polygon.simplify({2 * tolerance:g}), or keep it "
+            "as drawn: building.geometry = building.geometry.updated("
+            "footprint_cleanup=epsm_core.specs.FootprintCleanupSpec(enabled=False))"
+        )
     if geometry.zoning.mode == "apartments":
         issues.append("apartment partitions require physical element assignments")
     return issues

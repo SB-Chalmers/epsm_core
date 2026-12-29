@@ -11,7 +11,7 @@ if not hasattr(candidates, "HeatingSwap"):
     pytest.skip("needs epsm_data with the heat-pump measure", allow_module_level=True)
 
 from epsm_core import Building, Weather, apply_delivery
-from epsm_core.specs import DeliverySpec, FVPSpec# noqa: E402
+from epsm_core.specs import DeliverySpec, FVPSpec, ScheduleSpec  # noqa: E402
 from epsm_core.measures import apply_candidates  # noqa: E402
 from epsm_core.takeoff import (  # noqa: E402
     AIR_HEAT_CAPACITY_J_M3K,
@@ -125,3 +125,12 @@ def test_material_flows_keep_the_rated_capacity_for_lca(existing, heat_pump):
     (data,) = [r for r in flow.to_dict()["installed"]
                if r["material_id"] == "heat_pump.air_water_unit"]
     assert data["capacity_kw"] == pytest.approx(capacity)
+
+
+def test_heat_pump_size_uses_the_highest_setpoint_of_any_year(existing, heat_pump):
+    hourly = [22.0 if h % 24 >= 6 else 18.0 for h in range(366 * 24)]
+    existing.operation = existing.operation.updated(
+        heating_setpoint=ScheduleSpec.annual(hourly, calendar_year=2024))
+    renovated = apply_candidates(existing, heat_pump, design_outdoor_temperature_c=DVUT)
+    (quantities,) = renovated.stages[0].quantities
+    assert dict(quantities.effects)["indoor_temperature_c"] == 22

@@ -8,8 +8,12 @@ from roof area, and envelope target areas. Values are keyed by
 from __future__ import annotations
 
 import math
+from dataclasses import replace
 
 from epsm_data.contract import QuantityDriver as Q
+
+#: Data's self-draught template: the residential minimum flow at a 2.5 m room height.
+RESIDENTIAL_SELF_DRAUGHT_ACH = 0.5
 
 
 def _polygon_area(points):
@@ -43,6 +47,50 @@ def building_dimensions(building):
     return parts
 
 
+def ventilation_design(building, layout):
+    """Return the layout and airflow inputs that suit this building's own ventilation.
+
+    A new system moves the outdoor air the building already needs. The layout's flow is
+    the residential minimum (0.35 l/(s m2), BBR 6:251), so a school or an office keeps
+    its higher flow, and no building ends up below the minimum. Self-draught exchange
+    above the residential 0.5 ACH is expressed per load-reference area and brings its
+    timetable with it.
+
+    Parameters
+    ----------
+    building : Building
+        Building with an HVAC system and geometry, before the ventilation measure.
+    layout : epsm_data.renovation.VentilationLayout
+        Design assumptions of the measure.
+
+    Returns
+    -------
+    tuple
+        The layout with the design airflow, and airflow fields the new system takes over
+        from a self-draught building.
+    """
+    airflow = building.hvac.airflow
+    if airflow.topology != "S":
+        flow = airflow.mechanical_vent_l_s_m2
+    elif airflow.natural_exchange_ach <= RESIDENTIAL_SELF_DRAUGHT_ACH:
+        return layout, {}
+    else:
+        area = _reference_area(building, building_dimensions(building))
+        volume = building.geometry.conditioned_volume_m3
+        # Rounded, so a flow of 3.0 survives the conversion to ACH and back.
+        flow = round(airflow.natural_exchange_ach * volume / 3.6 / area, 6)
+    if flow <= layout.mechanical_vent_l_s_m2:
+        return layout, {}
+    timetable = {} if airflow.topology != "S" else {
+        "mechanical_vent_fraction": airflow.natural_exchange_fraction.model_dump(mode="json")}
+    return replace(layout, mechanical_vent_l_s_m2=flow), timetable
+
+
+def _reference_area(building, parts):
+    return building.effective_load_reference_area_m2 or sum(
+        p["footprint_m2"] * p["storeys"] for p in parts)
+
+
 def ventilation_drivers(building, layout, existing):
     """Derive airflow, terminal, riser, unit and duct quantities from geometry.
 
@@ -51,8 +99,7 @@ def ventilation_drivers(building, layout, existing):
     new terminal adds one branch. Existing networks are retained, not replaced.
     """
     parts = building_dimensions(building)
-    floor_area = building.effective_load_reference_area_m2 or sum(
-        p["footprint_m2"] * p["storeys"] for p in parts)
+    floor_area = _reference_area(building, parts)
     airflow = layout.mechanical_vent_l_s_m2 * floor_area
     systems = layout.new_duct_systems[existing]
     terminals = layout.new_terminals[existing]
@@ -162,7 +209,7 @@ def heating_capacity_drivers(building, design_outdoor_temperature_c):
         reference_area_m2=area, volume_m3=volume)
     natural_m3_s = airflow.natural_exchange_ach * volume / 3600
     ventilation = AIR_HEAT_CAPACITY_J_M3K * (mechanical_m3_s + infiltration_m3_s + natural_m3_s)
-    indoor = max(building.operation.heating_setpoint.hourly(2023))
+    indoor = max(building.operation.heating_setpoint.all_values)
     if design_outdoor_temperature_c >= indoor:
         raise ValueError("design_outdoor_temperature_c must be below the heating setpoint")
     load_kw = (transmission + ventilation) * (indoor - design_outdoor_temperature_c) / 1000
