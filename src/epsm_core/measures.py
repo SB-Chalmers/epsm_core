@@ -47,6 +47,7 @@ from .takeoff import (
     envelope_drivers,
     heating_capacity_drivers,
     pv_drivers,
+    ventilation_design,
     ventilation_drivers,
 )
 
@@ -184,6 +185,8 @@ def resolve_system(building, candidate, element_ids, **_):
     existing = building.hvac.airflow.topology
     if payload.from_ventilation and existing not in payload.from_ventilation:
         raise ValueError(f"{candidate.candidate_id} cannot replace {existing} ventilation")
+    layout, timetable = ventilation_design(building, payload.layout)
+    payload = replace(payload, layout=layout, airflow={**payload.airflow, **timetable})
     return Resolution((payload.operation(candidate.candidate_id, candidate.source_references),),
                       (), ventilation_drivers(building, payload.layout, existing),
                       replaces=VENTILATION_FAMILIES)
