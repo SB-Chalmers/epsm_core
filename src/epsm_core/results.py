@@ -32,7 +32,6 @@ Example::
     result = SimulationResult("example", {}, {}, {}, {}, {})
 """
 
-import sqlite3
 from dataclasses import dataclass
 from itertools import groupby
 from pathlib import Path
@@ -44,6 +43,7 @@ from epsm_core._logging import operation as logged_operation
 from ._representation import bounded_summary
 from .compiler import ENERGY_VARIABLES
 from .failures import GEOMETRY_INVARIANT_FAILURE, MISSING_EXPECTED_OUTPUT, ResultValidationError
+from .io import connect_sql_readonly, write_csv, write_json, write_xlsx
 from .outputs import DEMAND_OUTPUTS
 from .weather import hourly_axis
 
@@ -177,20 +177,16 @@ class SimulationResult:
         ValueError
             The extension is not ``.json``, ``.csv`` or ``.xlsx``.
         """
-        import json
-
         path = Path(path)
         suffix = path.suffix.lower()
         if suffix == ".json":
-            path.write_text(json.dumps(self.to_dict(), indent=2, allow_nan=False) + "\n")
+            write_json(path, self.to_dict(), allow_nan=False, final_newline=True)
         elif suffix == ".csv":
-            self.to_dataframe().to_csv(path)
+            write_csv(path, self.to_dataframe())
         elif suffix == ".xlsx":
             pd = _pandas()
             annual = pd.DataFrame([{"run_id": self.run_id, **self.scalars}])
-            with pd.ExcelWriter(path) as writer:
-                annual.to_excel(writer, sheet_name="annual", index=False)
-                self.to_dataframe().to_excel(writer, sheet_name="hourly")
+            write_xlsx(path, (("annual", annual, False), ("hourly", self.to_dataframe(), True)))
         else:
             raise ValueError(f"Cannot export to {path.suffix!r}; use .json, .csv or .xlsx")
         return path
@@ -353,7 +349,7 @@ def read_results(sql_path, spec, report, diagnostics):
         expected_calendar.append((stamp.month, stamp.day, stamp.hour + 1, 0, 60))
     # 2. Select weather-run rows only, excluding warmup and preserving per-signal time order.
     # NOTE: sqlite3 can create a missing path; callers must supply an existing completed SQL file.
-    with sqlite3.connect(Path(sql_path).resolve().as_uri() + "?mode=ro", uri=True) as db:
+    with connect_sql_readonly(sql_path) as db:
         definitions = {
             row[0]: row[1:]
             for row in db.execute(
@@ -437,7 +433,7 @@ def read_results(sql_path, spec, report, diagnostics):
     hourly["ideal_thermal_load_kwh"] = hourly["space_heating_demand_kwh"] + hourly["dhw_load_kwh"]
     units["ideal_thermal_load_kwh"] = "kWh"
     # 5. Independently reconcile the engine's initialized geometry with the compiler.
-    with sqlite3.connect(Path(sql_path).resolve().as_uri() + "?mode=ro", uri=True) as db:
+    with connect_sql_readonly(sql_path) as db:
         engine_zones = {
             name.upper(): (volume, area)
             for name, volume, area in db.execute("SELECT ZoneName,Volume,FloorArea FROM Zones")

@@ -33,7 +33,6 @@ Example::
 """
 
 import csv
-import hashlib
 import json
 from collections import OrderedDict
 from copy import deepcopy
@@ -42,6 +41,8 @@ from pathlib import Path
 from typing import IO
 
 from ._representation import bounded_summary
+from .io import file_sha256 as _file_sha256
+from .io import read_json
 from .specs import ClimateSpec
 
 
@@ -109,7 +110,7 @@ class Weather:
         if provenance_path is not None:
             if provenance is not None:
                 raise ValueError("Supply provenance or provenance_path, not both")
-            provenance = json.loads(Path(provenance_path).read_text(encoding="utf-8"))
+            provenance = read_json(provenance_path)
             if not isinstance(provenance, dict) or "epw_sha256" not in provenance:
                 raise ValueError("Weather receipt requires an epw_sha256 fingerprint")
         return cls(climate_from_epw(path, calendar_year=calendar_year), provenance=provenance)
@@ -217,11 +218,7 @@ def file_sha256(path):
     """
 
     # 1. Hash a local file in bounded memory using SHA-256.
-    h = hashlib.sha256()
-    with Path(path).open("rb") as stream:
-        for block in iter(lambda: stream.read(1024 * 1024), b""):
-            h.update(block)
-    return h.hexdigest()
+    return _file_sha256(path)
 
 
 def climate_from_epw(path, *, calendar_year=2023):

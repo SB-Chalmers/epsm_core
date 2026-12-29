@@ -39,6 +39,7 @@ from pathlib import Path
 from epsm_core._logging import configure_cli
 
 from .compiler import EnergyPlusCompiler
+from .io import read_text, write_json
 from .runner import EnergyPlusRunner
 from .specs import BuildingSpec
 
@@ -118,10 +119,10 @@ def main(argv=None):
             args.output.mkdir(parents=True, exist_ok=True)
             for engine in RELEASE_ENGINES:
                 path = args.output / release_asset_name(engine)
-                path.write_text(json.dumps(release_output_capabilities(engine), indent=2) + "\n")
+                write_json(path, release_output_capabilities(engine), final_newline=True)
                 print(path)
             return
-        building = BuildingSpec.model_validate_json(args.spec.read_text())
+        building = BuildingSpec.model_validate_json(read_text(args.spec))
         if args.command == "validate":
             print(building.physical_hash())
         elif args.command == "run":
