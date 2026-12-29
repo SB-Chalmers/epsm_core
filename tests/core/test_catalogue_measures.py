@@ -369,3 +369,49 @@ def test_every_standalone_candidate_changes_a_reference_building(
         if not changed:
             ineffective.append(candidate.candidate_id)
     assert not ineffective, f"Candidates that change no reference building: {ineffective}"
+
+
+def _with_airflow(base, topology, flow):
+    """The building with a system at this normal-use flow, open on weekdays from 7 to 18."""
+    from epsm_core.specs import ScheduleSpec
+
+    timetable = ScheduleSpec(values=tuple(1.0 if 7 <= h < 18 else 0.0 for h in range(24)))
+    natural = topology == "S"
+    ach = flow * base.effective_load_reference_area_m2 * 3.6 / base.geometry.conditioned_volume_m3
+    base.hvac = base.hvac.with_changes(airflow=base.hvac.airflow.model_dump() | {
+        "topology": topology, "sensible_recovery_effectiveness": 0.6 if topology == "FTX" else 0.0,
+        "mechanical_vent_l_s_m2": 0.0 if natural else flow,
+        "natural_exchange_ach": ach if natural else 0.0,
+        "natural_exchange_fraction" if natural else "mechanical_vent_fraction": timetable})
+    return base, timetable
+
+
+@pytest.mark.parametrize("measure", ["ftx_080", "ftx_075"])
+@pytest.mark.parametrize("topology", ["S", "F", "FTX"])
+@pytest.mark.parametrize("use, flow, expected", [
+    ("school", 3.0, 3.0), ("preschool", 2.5, 2.5), ("office", 1.3, 1.3),
+    ("home", 0.35, 0.35), ("home below the minimum", 0.25, 0.35)])
+def test_a_ventilation_measure_keeps_the_buildings_own_airflow(
+        library, renovations, measure, topology, use, flow, expected):
+    base, timetable = _with_airflow(building(library), topology, flow)
+    before = base.hvac.airflow
+    candidate = renovations.get(f"upgrade_ventilation.{measure}")
+    child = apply_candidates(base, candidate)
+    after = child.hvac.airflow
+    assert after.topology == "FTX"
+    assert after.mechanical_vent_l_s_m2 == pytest.approx(expected, abs=1e-6)
+    assert after.envelope_infiltration_ach == before.envelope_infiltration_ach
+    if topology != "S" or expected > 0.35:
+        assert after.mechanical_vent_fraction == timetable
+    drivers = dict(child.stages[0].quantities[0].drivers)
+    airflow = expected * base.effective_load_reference_area_m2
+    assert drivers["airflow_l_s"] == pytest.approx(airflow, rel=1e-5)
+    assert drivers["ahu_count"] == math.ceil(round(airflow, 2) / 300)
+
+
+def test_an_exhaust_measure_keeps_a_schools_airflow(library, renovations):
+    base, timetable = _with_airflow(building(library), "S", 3.0)
+    after = apply_candidates(base, renovations.get("upgrade_ventilation.f")).hvac.airflow
+    assert after.topology == "F" and after.natural_exchange_ach == 0
+    assert after.mechanical_vent_l_s_m2 == pytest.approx(3.0, abs=1e-6)
+    assert after.mechanical_vent_fraction == timetable
